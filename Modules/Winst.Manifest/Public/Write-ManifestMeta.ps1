@@ -8,23 +8,32 @@ function Write-ManifestMeta {
         apps 为逐软件的解析锁：刷新时按各来源解析出
         最新版本，以及「下载 → 解压/安装 → 复制/移动 → 环境变量 → 安装后命令 → 版本检测 → 卸载」
         全流程的实际内容。
-        所有字段相同时不写盘、不失效汇总缓存；刷新时间变化仍需保存，以维持有效期判断。
+        写入按来源加锁，在锁内重读磁盘记录。修改块返回更新后的记录；无返回值时跳过写入。
     #>
     param(
         [string]$PkgDir,
         [string]$Name,
-        [string]$Url,
-        [string]$Version,
-        [string]$FetchedAt,
-        [string]$ResolvedAt,
-        $Apps
+        [Parameter(Mandatory = $true)][scriptblock]$Update
     )
 
     $path = Get-ManifestMetaPath -PkgDir $PkgDir -Name $Name
-    $obj = [ordered]@{ url = $Url; version = $Version; fetchedAt = $FetchedAt }
-    if ($ResolvedAt) { $obj['resolvedAt'] = $ResolvedAt }
-    $obj['apps'] = @($Apps)
-    $written = Write-WinstJsonFileIfChanged -Path $path -InputObject $obj
+    $lockPath = $path + '.lock'
+    $dir = Split-Path -Parent $path
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+        Assert-WinstSafeWritePath -Path $lockPath
+        $null = New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop
+    }
+    $stream = Open-WinstFileLock -Path $lockPath -Description '软件源解析锁写入锁'
+    try {
+        $meta = & $Update (Read-ManifestMeta -PkgDir $PkgDir -Name $Name -DiskOnly)
+        if (-not $meta) { return }
+        $obj = [ordered]@{ url = $meta.Url; version = $meta.Version; fetchedAt = $meta.FetchedAt }
+        if ($meta.ResolvedAt) { $obj['resolvedAt'] = $meta.ResolvedAt }
+        $obj['apps'] = @($meta.Apps)
+        $written = Write-WinstJsonFileIfChanged -Path $path -InputObject $obj
+    } finally {
+        $stream.Dispose()
+    }
 
     $sessionMeta = Get-WinstState -Name WinstManifestSessionMeta
     $hadSessionMeta = ($null -ne $sessionMeta -and $sessionMeta.ContainsKey($path))

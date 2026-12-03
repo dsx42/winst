@@ -9,8 +9,7 @@ function Get-WinstJsonItems {
     #>
     param([hashtable]$Context, $Source, [string]$ApiUrl, $Follow, $FollowSelection, [scriptblock]$ReadResponse)
 
-    $headers = Get-WinstBrowserHeaders
-    $data = & $ReadResponse -Context $Context -ApiUrl $ApiUrl -Headers $headers
+    $data = & $ReadResponse -Context $Context -ApiUrl $ApiUrl
     if ($null -ne $Follow) {
         $followKey = (Get-EntryString -Entry $Follow -Key 'itemsKey').Trim()
         $container = $data
@@ -48,7 +47,7 @@ function Get-WinstJsonItems {
             return @{ Error = ('source.follow 的接口地址必须是绝对 HTTP(S) 地址：' + $nextUrl); Items = @() }
         }
         $ApiUrl = $nextUri.AbsoluteUri
-        $data = & $ReadResponse -Context $Context -ApiUrl $ApiUrl -Headers $headers
+        $data = & $ReadResponse -Context $Context -ApiUrl $ApiUrl
     }
 
     # ② 条目：itemsKey 取到的可能是数组，也可能是单个对象（单元素数组会被 ConvertFrom-Json 解包）

@@ -114,6 +114,7 @@ function Get-WinstFilePlan {
     # 地址固定的 hashFile（不随版本变化）只靠指纹永远判不出远端换了文件，需要清单显式开启这一次请求。
     $compareInfo = Get-WinstFileCompareCriteria -Text ([string]$plan['Compare'])
     $wantChecksum = (@($compareInfo.Criteria) -contains 'checksum')
+    $compareClickedFile = $sameOrigin -and $CanCheckRemote -and (Get-EntryBool -Entry $File -Key 'urlFromClick')
     # 解析锁里的未变结论只适用于当时比对的主包；另一来源可以覆盖同名文件。
     $reuseVersion = -not $verifyOrigin -and $FileIndex -eq 0 -and $UnchangedMainHash -and -not $refresh.Raw
     if ($reuseVersion -and -not $hasChecksum -and -not $plan['IndexHash']) {
@@ -121,7 +122,7 @@ function Get-WinstFilePlan {
     }
     if ($reuseVersion -and ($plan['IndexHash'] -or -not $hasChecksum)) {
         $reuseVersion = $UnchangedMainHash -ieq $plan['IndexHash']
-        if (-not $reuseVersion -and -not $hasChecksum) {
+        if (-not $reuseVersion -and -not $hasChecksum -and -not $compareClickedFile) {
             $plan['Reason'] = '缓存主包与软件源上次确认的文件不同，将重新下载'
             return $plan
         }
@@ -147,8 +148,8 @@ function Get-WinstFilePlan {
             $reuseVersion = $true
         }
     }
-    if (-not $reuseVersion -and (Test-WinstFileAddressBranch -Plan $plan -Meta $meta -Url $url)) { return $plan }
-    if (-not $RequireCurrent -and -not $reuseVersion -and -not $verifyOrigin -and (Test-WinstFileFreshMainBranch -Plan $plan -Context $Context -Uri $url `
+    if (-not $reuseVersion -and -not $compareClickedFile -and (Test-WinstFileAddressBranch -Plan $plan -Meta $meta -Url $url)) { return $plan }
+    if (-not $RequireCurrent -and -not $reuseVersion -and -not $verifyOrigin -and -not $compareClickedFile -and (Test-WinstFileFreshMainBranch -Plan $plan -Context $Context -Uri $url `
             -RefreshRaw ([string]$refresh.Raw) -CanCheckRemote:$CanCheckRemote `
             -FreshMain:$FreshMain -Reason $FreshMainReason)) {
         return $plan
@@ -168,7 +169,8 @@ function Get-WinstFilePlan {
     }
     if ($expected.Skipped) {
         # 制作完整套件时，必须核对远端，确认不了便重新取包。
-        if ($RequireCurrent -and $refresh.Mode -ne 'always') { $refresh.Mode = 'check' }
+        $checkClickedFile = $compareClickedFile -and ($meta.Url -cne $url -or ($FreshMain -and -not $reuseVersion -and -not $refresh.Raw))
+        if (($RequireCurrent -or $checkClickedFile) -and $refresh.Mode -ne 'always') { $refresh.Mode = 'check' }
         Set-WinstFileRefreshDecision -Criteria $compareInfo.Criteria -Plan $plan -Context $Context -Meta $meta -Refresh $refresh `
             -Name $name -Target $target -CanCheckRemote:$CanCheckRemote
         return $plan

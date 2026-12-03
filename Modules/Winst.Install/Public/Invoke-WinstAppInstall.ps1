@@ -66,7 +66,6 @@ function Invoke-WinstAppInstall {
         $installDir = [string]$info.InstallDir
         $pkgDir = [string]$info.PkgDir
         $install = $info.Install
-        $versionFromPackage = Get-EntryBool -Entry $Plan -Key 'versionFromPackage'
         $planFreshState = [string]$info.PlanFreshState
         $isDownloadType = [bool]$info.IsDownloadType
         $prevEntry = $info.PrevEntry
@@ -154,10 +153,6 @@ function Invoke-WinstAppInstall {
         if (-not $primaryPath -or -not (Test-Path -LiteralPath $primaryPath -PathType Leaf)) {
             $result.Error = ('安装包不在缓存里：{0}' -f $displayName)
             return $result
-        }
-
-        if ($versionFromPackage -and $downloadedNames -contains $plans[0]['Name']) {
-            Update-WinstLockAfterDownload -Context $Context -SourceName $SourceName -Plan $Plan -DownloadedMain $plans[0]
         }
 
         if ($deferVersionDecision) {

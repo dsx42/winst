@@ -1,9 +1,9 @@
 ﻿#Requires -Version 5.1
 
-function Open-WinstCacheLock {
+function Open-WinstFileLock {
     <#
     .SYNOPSIS
-        取得缓存锁句柄。锁被占用时短暂等待，其余错误直接报告。
+        取得共享文件的写入锁句柄。锁被占用时短暂等待，其余错误直接报告。
     #>
     param([string]$Path, [string]$Description)
 

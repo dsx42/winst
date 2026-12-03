@@ -76,6 +76,9 @@ function Resolve-PageSource {
     if ($filesResult.Error) { $result.Error = $filesResult.Error; return $result }
 
     $result.Files = @($filesResult.Files)
+    if ($null -ne $spec.ClickSpec -or $null -ne $spec.ThenClickSpec) {
+        $result.Files[0]['urlFromClick'] = $true
+    }
     if ($session) {
         $result.Headers = @(foreach ($file in $result.Files) {
             $url = [string]$file['url']

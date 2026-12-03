@@ -6,9 +6,7 @@ function Get-WinstInstalledOverview {
         读取安装记录并合入软件清单版本，产出「已装软件」视图（列表 / 详情 / 更新 / CLI 共用）。
     .DESCRIPTION
         一次读安装记录 + 一次构建软件清单视图；软件清单版本来自已解析的软件清单缓存，
-        **不逐条发网络请求**（`--offline` 下完全离线可用）。软件源的刷新由调用方决定：
-        各页面与 CLI 进入前调用 `Update-WinstStaleSources`（按有效期），
-        菜单「检查更新」额外用 `-Force` 强制刷新全部软件源。
+        调用方按各自的范围和有效期刷新软件源，本函数读取已有解析结果。
     .OUTPUTS
         @{ Ok; Error; Warning; Items }
     #>

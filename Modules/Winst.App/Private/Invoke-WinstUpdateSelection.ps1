@@ -3,21 +3,39 @@
 function Invoke-WinstUpdateSelection {
     <#
     .SYNOPSIS
-        读取选择并执行：u = 全部更新（默认方式与来源）；编号 = 选择性更新（可确认后单独选方式 / 来源）。
-    .DESCRIPTION
-        返回值说明"这一轮到底跑没跑、跑成几个"：
-        调用方据此决定是否回到检查结果页，并能如实告诉用户"更新了几个、还剩几个"。
+        显示并读取检查结果页的操作。执行全部或选择性更新，或通知调用方刷新已装软件的来源。
     .OUTPUTS
-        @{ Executed = <bool>; Updated = <int>; Failed = <int> }
+        @{ Refresh = <bool>; Executed = <bool>; Updated = <int>; Failed = <int> }
     #>
     param([hashtable]$Context, [hashtable]$View)
 
-    $result = @{ Executed = $false; Updated = 0; Failed = 0 }
-
+    $result = @{ Refresh = $false; Executed = $false; Updated = 0; Failed = 0 }
     $updatableIds = @($View.UpdatableIds)
     $entryTexts = @($View.EntryTexts)
+    $options = Get-WinstState -Name WinstOptions
 
-    $pick = Read-WinstIndexSelection -Prompt '  请选择' -Count $updatableIds.Count -AllowMultiple -AllKey 'u'
+    $actions = @{}
+    $hints = @()
+    if ($updatableIds.Count -gt 0) {
+        $actions['u'] = 'all'
+        $hints += '输入编号（如 1 3）选择更新'
+        $hints += ('u = 全部更新（{0} 个）' -f $updatableIds.Count)
+    }
+    if (-not ($options -and ($options.Offline -or $options.DryRun))) {
+        $actions['s'] = 'refresh'
+        $hints += 's = 刷新已装软件的软件源'
+    }
+    if ($actions.Count -eq 0) { return $result }
+
+    $hints += '回车 / b = 返回'
+    Write-Host ''
+    Write-Host ('  {0}' -f ($hints -join '；')) -ForegroundColor DarkGray
+    if ($updatableIds.Count -gt 0) {
+        Write-Host ('  更新方式按「设置 → 更新方式」（{0}）；来源优先安装时用的那个软件源。' -f (Get-WinstUpdateModeName -Context $Context)) -ForegroundColor DarkGray
+    }
+
+    $pick = Read-WinstIndexSelection -Prompt '  请选择' -Count $updatableIds.Count -AllowMultiple -Actions $actions
+    if ($pick.Action -eq 'refresh') { $result.Refresh = $true; return $result }
     if ($pick.Action -eq 'quit') { Set-WinstQuit; return $result }
     if ($pick.Action -eq 'back') {
         # 用户已经按过一次回车表示返回：跳过菜单的「按回车键返回菜单」

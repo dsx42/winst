@@ -110,12 +110,13 @@ function Update-ManifestSource {
         }
 
         $save = Save-WinstManifestRefresh -Context $Context -Name $name -CachePath $cachePath -Content $content `
-            -WriteCache:$writeCache -TargetUrl $targetUrl -Version $manifestVersion -Apps $apps -FetchedAt $fetchedAt
+            -WriteCache:$writeCache -TargetUrl $targetUrl -Version $manifestVersion -Apps $apps -FetchedAt $fetchedAt -OnlySet $onlySet -Entries $entries
         if ($save.Error) {
             $result.Message = [string]$save.Error
             return $result
         }
 
+        $result.Apps = $save.Apps
         $result.Success = $true
         $result.Version = $manifestVersion
         $result.Message = Format-WinstManifestRefreshMessage -IsLocal:$isLocal -ReusedFromCache:$reusedFromCache `

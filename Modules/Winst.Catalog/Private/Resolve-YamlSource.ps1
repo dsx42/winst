@@ -7,5 +7,10 @@ function Resolve-YamlSource {
     #>
     param([hashtable]$Context, $Entry)
 
-    Resolve-DataApiSource -Context $Context -Entry $Entry -ReadResponse ${function:Read-WinstYamlSourceResponse}
+    $readResponse = {
+        param([hashtable]$Context, [string]$ApiUrl)
+
+        Read-WinstYamlSourceResponse -Context $Context -ApiUrl $ApiUrl -Headers (Get-WinstBrowserHeaders)
+    }
+    Resolve-DataApiSource -Context $Context -Entry $Entry -ReadResponse $readResponse
 }

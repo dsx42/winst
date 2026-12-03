@@ -3,18 +3,13 @@
 function Write-WinstUpdateCheckList {
     <#
     .SYNOPSIS
-        渲染检查结果（总览 / 可更新项 / 无法比较项 / 失败项 / 输入提示），返回选择性更新需要的数据。
+        渲染检查结果，返回选择性更新需要的条目和行文本。
     .OUTPUTS
         @{ UpdatableIds; EntryTexts }
     #>
-    param([hashtable]$Context, $Check)
+    param($Check)
 
     $entries = @($Check.Entries)
-    if ($entries.Count -eq 0) {
-        Write-Host ''
-        Write-Host '  没有可检查更新的软件。' -ForegroundColor Gray
-        return @{ UpdatableIds = @(); EntryTexts = @() }
-    }
     $buckets = Get-WinstUpdateCheckBuckets -Entries $entries
     $updatableIds = @($buckets.UpdatableIds)
     $updateEntries = @($buckets.UpdateEntries)
@@ -24,7 +19,7 @@ function Write-WinstUpdateCheckList {
 
     if ($complete -and $buckets.LatestCount -eq $entries.Count) {
         Write-Host ''
-        Write-Host '  已安装的软件都是最新版本，没有需要更新的。' -ForegroundColor Green
+        Write-Host '  按现有软件源信息，已安装的软件都是最新版本。' -ForegroundColor Green
         return @{ UpdatableIds = @(); EntryTexts = @() }
     }
 
@@ -102,17 +97,5 @@ function Write-WinstUpdateCheckList {
         }
     }
 
-    if ($updatableIds.Count -eq 0) {
-        return @{ UpdatableIds = @(); EntryTexts = $entryTexts }
-    }
-
-    Write-Host ''
-    $hintParts = @()
-    $hintParts += '输入编号（如 1 3）只更新这几个'
-    $hintParts += ('u = 全部更新（{0} 个）' -f $updatableIds.Count)
-    $hintParts += '回车 / b = 返回'
-    Write-Host ('  {0}' -f ($hintParts -join '；')) -ForegroundColor DarkGray
-    Write-Host ('  更新方式按「设置 → 更新方式」（{0}）；来源优先安装时用的那个软件源。' -f (Get-WinstUpdateModeName -Context $Context)) -ForegroundColor DarkGray
-
-    return @{ UpdatableIds = @($updatableIds); EntryTexts = @($entryTexts) }
+    return @{ UpdatableIds = $updatableIds; EntryTexts = $entryTexts }
 }

@@ -22,7 +22,7 @@ function Save-WinstCacheIndex {
     }
     $stream = $null
     try {
-        $stream = Open-WinstCacheLock -Path $lockPath -Description '缓存索引写入锁'
+        $stream = Open-WinstFileLock -Path $lockPath -Description '缓存索引写入锁'
         # 拿锁前的快照不能作为写入基线，即使远端文件戳恰好没有变化。
         $stored = $null
         $read = Read-WinstCacheIndex -PkgDir $PkgDir -StoredValue ([ref]$stored)

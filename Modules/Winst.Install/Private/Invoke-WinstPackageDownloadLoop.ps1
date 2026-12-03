@@ -13,6 +13,7 @@ function Invoke-WinstPackageDownloadLoop {
     $downloadDir = Join-WinstPath $PkgDir 'winst-download'
     $Bootstrap = $Bootstrap -or ($Id -ceq (Get-WinstDownloadEngineId))
     $engineChecked = $false
+    $originalPlan = $Plan
     if (-not $SourceName) { $SourceName = Get-EntryString -Entry $Plan -Key 'manifestOrigin' }
     :downloadPlan while ($true) {
         $records = Get-WinstDownloadTaskRecords -DestDir $downloadDir
@@ -141,8 +142,11 @@ function Invoke-WinstPackageDownloadLoop {
                     $PrevEntry = $read.Index[$Id]
                     $Plans = @(Get-WinstPackageFilePlans -Context $Context -Index $read.Index -Id $Id -Files $Plan.download.files `
                         -ManifestOrigin $SourceName -RequireCurrent)
-                    # 本次重试需要从头取当前文件，即使同名正式缓存仍然存在。
-                    $Plans[$fileSeq]['NeedDownload'] = $true
+                    # 初次补取会话地址时可按清单判据复用点击取址文件；传输重试仍重新取包。
+                    if ($retries[$fileSeq]['Attempts'] -gt 0 -or $retries[$fileSeq]['Restart'] -or
+                            -not (Get-EntryBool -Entry $Plans[$fileSeq]['Decl'] -Key 'urlFromClick')) {
+                        $Plans[$fileSeq]['NeedDownload'] = $true
+                    }
                     continue downloadPlan
                 }
                 if (-not $received.Ok) { return $received }
@@ -189,6 +193,12 @@ function Invoke-WinstPackageDownloadLoop {
         catch {
             return @{ Ok = $false; Network = $false
                 Error = ('文件已就绪：{0}。下载目录清理失败（{1}）：{2}' -f (($Plans | ForEach-Object { $_['Target'] }) -join '、'), (Join-WinstPath $PkgDir 'winst-download'), $_.Exception.Message) }
+        }
+        $mainFile = $Plans[0]
+        $confirmedClick = -not $Offline -and -not $mainFile['NeedDownload'] -and
+            ($mainFile['CheckedAt'] -or $mainFile['ExpectedHash']) -and (Get-EntryBool -Entry $mainFile['Decl'] -Key 'urlFromClick')
+        if ($fromPackage -and ($downloadedNames -contains $mainFile['Name'] -or $confirmedClick)) {
+            Update-WinstLockAfterPackageCheck -Context $Context -SourceName $SourceName -OriginalPlan $originalPlan -Plan $Plan -MainFile $mainFile
         }
         return @{ Ok = $true; Names = @($downloadedNames | Where-Object { $planNames -contains $_ } | Select-Object -Unique)
             Version = $version; Plan = $Plan; Plans = $Plans }

@@ -14,7 +14,7 @@ function Enter-WinstPackageLock {
         Assert-WinstSafeWritePath -Path $dir -Directory
         $null = New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop
     }
-    $stream = Open-WinstCacheLock -Path $path -Description '软件包锁'
+    $stream = Open-WinstFileLock -Path $path -Description '软件包锁'
     # 获得锁前计算的临时摘要和索引快照可能对应另一份文件。
     (Get-WinstState -Name WinstPackageHashCache).Clear()
     Clear-WinstJsonCache -Path (Get-WinstCacheIndexPath -PkgDir $PkgDir)

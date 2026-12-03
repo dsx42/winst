@@ -11,16 +11,17 @@ function Read-ManifestMeta {
         最新版本与下载 / 安装 / 卸载全流程实际内容。Apps 及其嵌套内容为只读共享数据。
         无该字段时 HasApps 为 $false，视为无锁。
     #>
-    param([string]$PkgDir, [string]$Name)
+    param([string]$PkgDir, [string]$Name, [switch]$DiskOnly)
 
     $path = Get-ManifestMetaPath -PkgDir $PkgDir -Name $Name
     $sessionMeta = Get-WinstState -Name WinstManifestSessionMeta
-    if ($null -ne $sessionMeta -and $sessionMeta.ContainsKey($path)) { return (Copy-WinstObjectShallow -InputObject $sessionMeta[$path]) }
+    if (-not $DiskOnly -and $null -ne $sessionMeta -and $sessionMeta.ContainsKey($path)) { return (Copy-WinstObjectShallow -InputObject $sessionMeta[$path]) }
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
 
     try {
         # 解析结果进程内缓存：按 id 查 / 按源查 / 刷新过程中会反复读同一份 meta.json，
         # 每次 Get-Content + ConvertFrom-Json 是主要开销（时间戳或长度变了才重解析）
+        if ($DiskOnly) { Clear-WinstJsonCache -Path $path }
         $read = Read-WinstJsonFileCached -Path $path
         if (-not $read.Ok) { return $null }
         $obj = $read.Value

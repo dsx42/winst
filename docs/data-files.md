@@ -261,7 +261,7 @@ vscode==1.96.0
 - sidecar 的所有字段与磁盘记录相同时不写盘，保留文件内容、修改时间及汇总缓存；对象键顺序或 JSON 排版差异不触发写入。真实刷新产生的新时间戳属于记录变化，仍需保存，以维持共享缓存的有效期判断。
 - `resolvedAt` 使用带时区的 UTC 格式；读取兼容没有时区的本地时间文本。
 - 顶层 `fetchedAt` 是本次取得或复用清单的时间，每次成功刷新都会改写；顶层 `resolvedAt` 是本次 sidecar 写入时间。每条 `resolvedAt` 用于 `manifestTTLHours` 的按需刷新判断，保留上次成功结果时也会更新为本次尝试时间。
-- `version` 已应用版本改写，`sourceVersion` 保留上游值，`sourceVersionRewrite` 供后续包内派生版本使用。`remoteFresh` 记录包内取版条目的远端文件与缓存包比对结果，取 `changed` / `unchanged` / `unknown`。结论为 `unchanged` 时，`remoteFreshHash` 保存当时缓存主包的 SHA256，供后续复用时核对。主包重新下载、读出版本并写入缓存索引后，winst 更新相应来源解析锁的远端比较结论和主包 SHA256。列表和更新检查按当前索引读取已确认的版本。单独下载附件时沿用主包已经登记的版本。
+- `version` 已应用版本改写，`sourceVersion` 保留上游值，`sourceVersionRewrite` 供后续包内派生版本使用。`remoteFresh` 记录包内取版条目的远端文件与缓存包比对结果，取 `changed` / `unchanged` / `unknown`。结论为 `unchanged` 时，`remoteFreshHash` 保存当时缓存主包的 SHA256，供后续复用时核对。主包下载并登记，或按清单判据重新比对确认后，winst 更新相应解析锁的下载地址、远端比较结论和主包 SHA256。写入与来源刷新共用同路径的 .lock 文件，在锁内读取最新解析锁；已被刷新替换的条目保留最新记录。列表和更新检查按当前索引读取已确认的版本。单独下载附件时沿用主包已经登记的版本。
 
 `versionFromCache: true` 表示版本取自缓存包或缓存索引，包括下载后从包内确认的读数；它与同一来源计划的 `remoteFresh` 一起供展示和更新判定使用，不参与跨来源远端最高版本或联网安装清单的固定版本比较。离线套件安装按所选来源的缓存包比较固定版本。缓存版本取自 `winst.json`。使用 `unchanged` 判断远端版本时，索引主包摘要必须与 `remoteFreshHash` 一致。
 - 单条失败写 `ok: false` 与 `error`，不影响其它条目。若该 id 上次成功，刷新会保留上次成功计划、追加失败备注并更新本条 `resolvedAt`；清单中删去的 id 会清退。

@@ -1,10 +1,10 @@
 ﻿#Requires -Version 5.1
 
 function Read-WinstJsonSourceResponse {
-    param([hashtable]$Context, [string]$ApiUrl, [hashtable]$Headers)
+    param([hashtable]$Context, [string]$ApiUrl)
 
     try {
-        $text = Invoke-WinstHttpGet -Uri $ApiUrl -Context $Context -Headers $Headers
+        $text = Invoke-WinstHttpGet -Uri $ApiUrl -Context $Context
         $data = ConvertFrom-Json -InputObject $text -ErrorAction Stop
         if ($null -eq $data) { throw '接口未返回可用数据' }
         return ,$data

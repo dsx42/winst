@@ -3,21 +3,9 @@
 function Invoke-UpdateCheck {
     <#
     .SYNOPSIS
-        菜单「检查更新」：强制刷新软件源 → 展示检查结果 → 输入提示（u 全部更新 / 编号只更新这几个 / 回车或 b 返回）；
-        更新完成后回到同一张结果页，可以接着更新。检查失败时显示软件与失败原因。
-    .DESCRIPTION
-        - **默认强制刷新清单本体**（`Update-WinstStaleSources -Force`）：不受源有效期限制；
-          但传 `-OnlyIds <已装软件 id>` 时只逐条解析已安装软件的最新版本。`pkgDir` 是 UNC 共享时例外：
-          逐条看 `resolvedAt`，仍在 `manifestTTLHours` 内的条目沿用解析锁（一台机器刷过，其它机器不必重刷）；
-          这些条目全部有效时整源跳过，清单本体也不再重新下载。
-        - **刷新后读取安装记录**（`Invoke-Repair -Quiet -RefreshIds <台账 id>`）：按磁盘实际目录与注册表重新识别版本 / 安装位置并更正记录。
-        - **结果页是一个循环**：每轮按当前记录重新比较版本（`-NoRefresh`，不重复联网下载清单），再渲染结果。
-          执行过更新就重回结果页，直到用户返回或没有可更新项为止。
-        - **展示顺序固定为「结果 → 建议 → 输入提示」**：无法比较项与检查失败项在输入提示前展示。
-        - **全部更新（u）**：方式与来源都按默认，不逐个确认。
-        - **选择性更新（编号）**：先回显再确认；确认处输入 `c` 才逐条单独选更新方式与来源。
-        刷新与记录校对见 Update-WinstCheckSources；结果渲染见 Write-WinstUpdateCheckList；
-        选择与执行见 Invoke-WinstUpdateSelection。
+        按有效期刷新已装软件的版本信息并展示检查结果。
+        输入 s 立即刷新已装软件的来源，输入 u 全部更新，输入编号选择性更新。
+        刷新或更新后按当前记录重新比较版本，回车或 b 返回。
     #>
     param([hashtable]$Context)
 
@@ -25,10 +13,9 @@ function Invoke-UpdateCheck {
 
     $refresh = Update-WinstCheckSources -Context $Context
 
-    $round = 0
     while ($true) {
         $check = Invoke-WinstUpdateTargets -Context $Context -Check -Quiet -NoRefresh
-        if ($check.ExitCode -eq 1 -and @($check.Entries).Count -eq 0) { return }
+        if ($check.Entries.Count -eq 0) { return }
         if ($refresh.Failed -gt 0 -or $refresh.Network) {
             $check.RefreshFailed = [int]$refresh.Failed
             $check.Network = $check.Network -or $refresh.Network
@@ -36,18 +23,14 @@ function Invoke-UpdateCheck {
             Write-Host '  以下按现有缓存比较，本次未完成全部远端检查。' -ForegroundColor DarkYellow
         }
 
-        if ($round -gt 0) {
-            Write-Host ''
-            Write-Host '  —— 又回到检查结果页：下面是现在还能更新的 ——' -ForegroundColor DarkGray
-        }
-
-        $view = Write-WinstUpdateCheckList -Context $Context -Check $check
-        if ($view.UpdatableIds.Count -eq 0) { return }
-
+        $view = Write-WinstUpdateCheckList -Check $check
         $pick = Invoke-WinstUpdateSelection -Context $Context -View $view
+        if ($pick.Refresh) {
+            $refresh = Update-WinstCheckSources -Context $Context -Force
+            continue
+        }
         if (-not $pick.Executed) { return }
 
-        $round++
         if ($pick.Failed -gt 0) {
             Write-Host ''
             Write-Host ('  上一轮：成功 {0} / 失败 {1}。失败的条目仍在下面的列表里，可以重试。' -f $pick.Updated, $pick.Failed) -ForegroundColor DarkYellow
