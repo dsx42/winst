@@ -64,7 +64,14 @@ Get-ChildItem Modules -Recurse -File |
     }
 ```
 
-运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-WinstYaml.ps1` 可离线验证 YAML 解析、文件选择、跟随请求、独立取版和 JSON / XML 来源。
+新的真实软件源需要扩展 YAML 语法时，以最小样本核对 [YAML 1.2.2](https://yaml.org/spec/1.2.2/)，在同一改动中同步更新解析器、验证样本与 [清单规范](manifest.md)（覆盖版本、顶层与文件项同名摘要层级、单项与多项序列、重复键及超出范围写法）。
+
+核对清单字段与 [清单规范](manifest.md) 一致性时，可先用下列命令列出字段候选，再对照解析器读取点排除 UI 键及 `appliedEnv`、`remoteFresh`、`fileMeta`、`manifestOrigin` 等内部字段：
+
+```powershell
+Get-ChildItem Modules -Recurse -Filter *.ps1 | Select-String -AllMatches -Pattern "-Key\s+'([^']+)'" |
+    ForEach-Object { foreach ($match in $_.Matches) { $match.Groups[1].Value } } | Sort-Object -Unique
+```
 
 针对实际改动验证成功、失败、取消和退出码。持久化字段要验证保存后重启读取；缓存要覆盖冷/热及写入失败；路径安全用自建临时目录和链接；环境变量、凭据、安装器用桩或隔离系统，不能改真实设置。
 
@@ -95,4 +102,4 @@ cmd /c build.cmd
 
 正式清单的 `_manifestVersion` 独立于产品版本，仅在软件源仓库修改清单时维护。
 
-`install.ps1` 通过 `irm | iex` 下载并解压 release，再调用 `winst install winst --from <解压目录>`。安装逻辑集中在 Install-WinstSelf；主入口负责提权，引导层负责等待、退出码、临时目录清理和恢复调用者偏好，不使用 exit、PSScriptRoot 或本地模块依赖。
+`install.ps1` 通过 `irm | iex` 下载并解压 release，再调用 `winst install winst --from <解压目录>`。安装逻辑集中在 Install-WinstSelf；主入口负责提权，引导层负责等待、退出码、临时目录清理和恢复调用者偏好，在 `ProcessStartInfo.Arguments` 中为入口和解压目录路径分别加双引号，不使用 `param()`、`exit`、`$PSScriptRoot` 或本地模块依赖。

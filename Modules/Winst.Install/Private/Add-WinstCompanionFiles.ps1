@@ -19,7 +19,7 @@ function Add-WinstCompanionFiles {
     }
 
     $landing = Copy-WinstCompanionFiles -Context $Context -Files $Files -PkgDir $PkgDir -InstallDir $InstallDir `
-        -OnlyChanged:$CompanionOnly -ChangedNames $ChangedNames
+        -OnlyChanged:$CompanionOnly -ChangedNames $ChangedNames -Quiet:$Quiet
     if (-not $landing.Ok) { return @{ Error = [string]$landing.Error; Files = @() } }
     $appliedFiles = @($landing.Files)
     if ($CompanionOnly) {

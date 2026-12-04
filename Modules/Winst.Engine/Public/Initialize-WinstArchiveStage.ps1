@@ -5,7 +5,7 @@ function Initialize-WinstArchiveStage {
     .SYNOPSIS
         在本次实例锁对应的 Temp 内检查恢复标记、删除普通暂存残留并创建空暂存目录。
     #>
-    param([Parameter(Mandatory = $true)][string]$DestDir, [string]$InputPath)
+    param([Parameter(Mandatory = $true)][string]$DestDir, [string]$InputPath, [switch]$Quiet)
 
     $parent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
     $instanceLock = Get-WinstState -Name WinstInstanceLock
@@ -26,7 +26,7 @@ function Initialize-WinstArchiveStage {
         throw '输入来源与专用暂存目录 .winst-stage 必须互不重叠'
     }
     if (Test-WinstFileSystemPath -Path $stage) {
-        Invoke-WinstFileStep -Name '清理上次暂存' -Action {
+        Invoke-WinstFileStep -Name '清理上次暂存' -Quiet:$Quiet -Action {
             Remove-WinstDirectoryTree -Path $stage
         }
     }

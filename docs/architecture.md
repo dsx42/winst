@@ -70,6 +70,8 @@
 
 FluxDown 管理 API 的路由和错误响应由 `Winst.Engine` 的 `Invoke-WinstFluxApi` 维护，任务编辑的 RPC 握手与兼容版本范围由 `Set-WinstFluxTaskRequest` 维护。默认回环地址及配置优先级由 `Winst.Core` 的 `Get-WinstFluxSettings` 维护，默认值见[数据文件](data-files.md#configjson)。
 
+YAML 来源由 `Winst.Catalog` 的 `Resolve-YamlSource` 独立分派（与 `Resolve-JsonSource`、`Resolve-XmlSource` 分离），首请求、`follow` 详情请求与 `direct` / `page` 的独立 YAML 取版共用同一读取逻辑。解析器 `ConvertFrom-WinstYaml` 位于 `Winst.Core`，以纯 Windows PowerShell 5.1 脚本实现，不依赖外部模块、程序或随包 DLL，返回区分大小写的字典、保序数组及文本标量。
+
 ## 模块结构与加载
 
 ```

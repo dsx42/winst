@@ -17,7 +17,7 @@ function Expand-WinstEnginePackage {
     }
 
     try {
-        Invoke-WinstFileStep -Name '文件阶段' -Action {
+        Invoke-WinstFileStep -Name '文件阶段' -Quiet:$Quiet -Action {
             $stage = ''
             try {
                 $target = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\', '/')
@@ -30,7 +30,7 @@ function Expand-WinstEnginePackage {
                 $isExtractEngine = ($Id -ceq (Get-WinstExtractEngineId))
                 if ($isExtractEngine) { $existing = Get-WinstEngineExe -Context $Context -Id $Id }
                 $layout = Expand-WinstArchiveLayout -Context $Context -ArchivePath $ArchivePath -DestDir $target `
-                    -StripTopDir $stripTopDir -ExtractFiles $extractFiles -SevenZipPath $existing
+                    -StripTopDir $stripTopDir -ExtractFiles $extractFiles -SevenZipPath $existing -Quiet:$Quiet
                 if (-not $layout.Ok -and $isExtractEngine -and -not $existing -and (Get-EntryBool -Entry $layout -Key 'ExtractFailed')) {
                     $directError = [string]$layout.Error
                     $layout = Initialize-WinstSevenZipFromSystem -Context $Context -Plan $Plan -ArchivePath $ArchivePath -InstallDir $target -Quiet:$Quiet
@@ -38,14 +38,14 @@ function Expand-WinstEnginePackage {
                 }
                 if (-not $layout.Ok) { throw $layout.Error }
                 $stage = $layout.TempRoot
-                Invoke-WinstFileStep -Name '准备引擎' -Action {
+                Invoke-WinstFileStep -Name '准备引擎' -Quiet:$Quiet -Action {
                     Initialize-WinstEngineStage -Id $Id -Plan $Plan -SourceDir $layout.SourceDir
                 }
-                $delivery = Move-WinstStagedInstall -StageDir $stage -SourceDir $layout.SourceDir -InstallDir $target -Id $Id -Clean:$Clean -Keep $Keep
+                $delivery = Move-WinstStagedInstall -StageDir $stage -SourceDir $layout.SourceDir -InstallDir $target -Id $Id -Clean:$Clean -Keep $Keep -Quiet:$Quiet
             } catch {
                 $delivery = @{ Ok = $false; Error = $_.Exception.Message }
             }
-            if ($stage) { $delivery = Complete-WinstFileStage -StageDir $stage -Delivery $delivery }
+            if ($stage) { $delivery = Complete-WinstFileStage -StageDir $stage -Delivery $delivery -Quiet:$Quiet }
             if (-not $delivery.Ok) { throw $delivery.Error }
         }
         return @{ Ok = $true; Error = '' }

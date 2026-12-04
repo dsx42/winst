@@ -43,7 +43,7 @@ function Install-WinstPortablePayload {
     }
 
     try {
-        Invoke-WinstFileStep -Name '文件阶段' -Action {
+        Invoke-WinstFileStep -Name '文件阶段' -Quiet:$Quiet -Action {
             $target = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\', '/')
             if (-not (Test-WinstPathUnderRoot -Path $target -Root $Context.InstallRoot)) {
                 throw '绿色软件安装目录必须位于安装根目录之下'
@@ -52,12 +52,12 @@ function Install-WinstPortablePayload {
             $stripTopDir = Get-EntryValue -Entry $Install -Key 'stripTopDir' -Default $true
             $extractFiles = @(Get-EntryArray -Entry $Install -Key 'extractFiles')
             $layout = Expand-WinstArchiveLayout -Context $Context -ArchivePath $PrimaryPath -DestDir $target `
-                -StripTopDir $stripTopDir -ExtractFiles $extractFiles
+                -StripTopDir $stripTopDir -ExtractFiles $extractFiles -Quiet:$Quiet
             if (-not $layout.Ok) { throw $layout.Error }
 
             $delivery = Move-WinstStagedInstall -StageDir $layout.TempRoot -SourceDir $layout.SourceDir `
-                -InstallDir $target -Clean:$clean -Keep $keepList -Id $id
-            $delivery = Complete-WinstFileStage -StageDir $layout.TempRoot -Delivery $delivery
+                -InstallDir $target -Clean:$clean -Keep $keepList -Id $id -Quiet:$Quiet
+            $delivery = Complete-WinstFileStage -StageDir $layout.TempRoot -Delivery $delivery -Quiet:$Quiet
             if (-not $delivery.Ok) { throw $delivery.Error }
         }
         return @{ Ok = $true; Error = ''; PostInstallCopyApplied = $false }

@@ -51,7 +51,7 @@ function Initialize-WinstSevenZipFromSystem {
         return (Expand-WinstArchiveLayout -Context $Context -ArchivePath $ArchivePath -DestDir $target `
             -StripTopDir (Get-EntryValue -Entry $install -Key 'stripTopDir' -Default $true) `
             -ExtractFiles @(Get-EntryArray -Entry $install -Key 'extractFiles') `
-            -SevenZipPath (Join-WinstPath $found.Dir '7z.exe'))
+            -SevenZipPath (Join-WinstPath $found.Dir '7z.exe') -Quiet:$Quiet)
     } catch {
         $result.Error = ('借助系统 7-Zip 解压引擎包失败：' + $_.Exception.Message)
         return $result

@@ -18,7 +18,7 @@ function Install-WinstInstallerPayload {
             $engine = Confirm-WinstExtractEngine -Context $Context -Quiet:$Quiet
             if (-not $engine.Ok) { throw ('解压引擎不可用：{0}' -f $engine.Error) }
             $stripValue = Get-EntryValue -Entry $Install -Key 'stripTopDir' -Default $true
-            $layout = Expand-WinstArchiveLayout -Context $Context -ArchivePath $PrimaryPath -DestDir $InstallDir -StripTopDir $stripValue
+            $layout = Expand-WinstArchiveLayout -Context $Context -ArchivePath $PrimaryPath -DestDir $InstallDir -StripTopDir $stripValue -Quiet:$Quiet
             if (-not $layout.Ok) { throw ('解压安装包 {0} 失败：{1}' -f (Split-Path -Leaf $PrimaryPath), $layout.Error) }
 
             $unpackDir = [string]$layout.TempRoot
@@ -98,7 +98,7 @@ function Install-WinstInstallerPayload {
         $result.Error = $_.Exception.Message
     } finally {
         if ($unpackDir) {
-            try { Invoke-WinstFileStep -Name '删暂存' -Action { Remove-WinstDirectoryTree -Path $unpackDir } }
+            try { Invoke-WinstFileStep -Name '删暂存' -Quiet:$Quiet -Action { Remove-WinstDirectoryTree -Path $unpackDir } }
             catch {
                 $detail = ('安装包暂存清理失败（{0}）：{1}' -f $unpackDir, $_.Exception.Message)
                 if ($result.Ok) { $result.Error = '安装程序已完成，' + $detail }

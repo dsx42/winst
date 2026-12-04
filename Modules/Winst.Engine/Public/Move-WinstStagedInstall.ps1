@@ -7,7 +7,7 @@ function Move-WinstStagedInstall {
     .OUTPUTS
         @{ Ok; Error; PreserveStage }
     #>
-    param([string]$StageDir, [string]$InstallDir, [string]$SourceDir = '', [switch]$Clean, [string[]]$Keep = @(), [string]$Id = '')
+    param([string]$StageDir, [string]$InstallDir, [string]$SourceDir = '', [switch]$Clean, [string[]]$Keep = @(), [string]$Id = '', [switch]$Quiet)
 
     $marked = $false
     $pushedLocation = $false
@@ -50,38 +50,38 @@ function Move-WinstStagedInstall {
         }
         $kept = $false
         if ($Clean -and $existing -and $Keep.Count) {
-            $kept = Invoke-WinstFileStep -Name '整理保留项' -Action {
+            $kept = Invoke-WinstFileStep -Name '整理保留项' -Quiet:$Quiet -Action {
                 Copy-WinstKeptItems -InstallDir $target -SourceDir $source -Keep $Keep
             }
-            if (-not $kept) { Write-Host '    未命中保留规则' }
+            if (-not $kept -and -not $Quiet) { Write-Host '    未命中保留规则' }
         } else {
             $reason = '没有保留规则'
             if (-not $Clean) { $reason = '覆盖模式' }
             elseif (-not $existing) { $reason = '首次安装' }
-            Invoke-WinstFileStep -Name '整理保留项' -Skip $reason
+            Invoke-WinstFileStep -Name '整理保留项' -Skip $reason -Quiet:$Quiet
         }
         if ($kept) {
             $marker = Join-WinstPath ([IO.Path]::GetDirectoryName($stage)) '.winst-stage.recovery.json'
             $record = @{ id = $Id; sourceDir = $source; installDir = $target }
-            Invoke-WinstFileStep -Name '写恢复标记' -Action {
+            Invoke-WinstFileStep -Name '写恢复标记' -Quiet:$Quiet -Action {
                 Write-FileAtomic -Path $marker -Content ($record | ConvertTo-Json -Compress)
             }
             $marked = $true
         }
         if (-not $existing) {
-            Invoke-WinstFileStep -Name '删旧' -Skip '首次安装'
+            Invoke-WinstFileStep -Name '删旧' -Skip '首次安装' -Quiet:$Quiet
         } elseif (-not $Clean) {
-            Invoke-WinstFileStep -Name '删旧' -Skip '覆盖模式'
+            Invoke-WinstFileStep -Name '删旧' -Skip '覆盖模式' -Quiet:$Quiet
         } elseif ($preserveRoot) {
-            Invoke-WinstFileStep -Name '删旧' -Action {
+            Invoke-WinstFileStep -Name '删旧' -Quiet:$Quiet -Action {
                 Assert-WinstSafeWritePath -Path $target -Directory
                 $targetContents = [Management.Automation.WildcardPattern]::Escape($targetIo) + '\*'
                 Remove-Item -Path $targetContents -Recurse -Force -ErrorAction Stop
             }
         } else {
-            Invoke-WinstFileStep -Name '删旧' -Action { Remove-WinstDirectoryTree -Path $target }
+            Invoke-WinstFileStep -Name '删旧' -Quiet:$Quiet -Action { Remove-WinstDirectoryTree -Path $target }
         }
-        Invoke-WinstFileStep -Name '复制' -Action {
+        Invoke-WinstFileStep -Name '复制' -Quiet:$Quiet -Action {
             if (($existing -and -not $Clean) -or $preserveRoot) {
                 $contents = [Management.Automation.WildcardPattern]::Escape($sourceIo) + '\*'
                 Copy-Item -Path $contents -Destination $targetIo -Recurse -Force -ErrorAction Stop
@@ -92,7 +92,7 @@ function Move-WinstStagedInstall {
         }
         if ($marked) {
             try {
-                Invoke-WinstFileStep -Name '撤销恢复标记' -Action {
+                Invoke-WinstFileStep -Name '撤销恢复标记' -Quiet:$Quiet -Action {
                     Remove-Item -LiteralPath (ConvertTo-WinstExtendedPath -Path $marker) -Force -ErrorAction Stop
                 }
             }
