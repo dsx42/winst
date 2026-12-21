@@ -10,7 +10,7 @@ function Write-WinstCachedList {
     param([hashtable]$Context)
 
     # 展示项、按需刷新与总览重建都在 Get-WinstCachedOverviewReady 里（与菜单页同一段逻辑）
-    $ready = Get-WinstCachedOverviewReady -Context $Context
+    $ready = Get-WinstCachedOverviewReady -Context $Context -Repair
     if (-not $ready.Ok) {
         Write-Host ''
         Write-Host ('  {0}' -f $ready.Error) -ForegroundColor Red

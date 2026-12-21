@@ -61,7 +61,14 @@ function Invoke-WinstBrowserClickStep {
         }
         if (Test-AnchorMatches -Anchor $anchor -Spec $Spec) { $matched += $candidate }
     }
-    if ($matched.Count -eq 0) { return @{ Clicked = $false; Error = '没有元素符合条件' } }
+    if ($matched.Count -eq 0) {
+        # 页面内嵌的校验控件没通过时，下载按钮永不渲染：如实报被拦，不说成「没有元素符合条件」。
+        $pendingHtml = [string](Get-WinstDevToolsValue -Session $Session -Expression 'document.documentElement.outerHTML')
+        if (Test-WinstBotChallengePending -Html $pendingHtml) {
+            return @{ Clicked = $false; Error = '页面内嵌的人机校验没有通过，下载按钮没有渲染' }
+        }
+        return @{ Clicked = $false; Error = '没有元素符合条件' }
+    }
 
     $ordered = @($matched | Sort-Object -Property @{ Expression = { [int]$_.area } })
     $blocked = ''

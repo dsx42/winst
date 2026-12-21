@@ -19,6 +19,13 @@ function Invoke-SoftwareList {
     $refresh = Update-WinstStaleSources -Context $Context
     Write-WinstRefreshErrors -Errors $refresh.Errors
 
+    # 与「已装软件」「检查更新」同一口径：软件源刷新后按磁盘实际校对台账。
+    # 本页的「能否更新」直接读台账版本，台账过期时列表会与实际更新结果对不上。预览模式跳过。
+    if (-not [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)) {
+        Write-Host '  正在读取安装记录 …' -ForegroundColor Gray
+        $null = Invoke-Repair -Context $Context -Quiet -SourcesReady
+    }
+
     $loaded = Get-WinstSoftwareListItems -Context $Context -EmptyText '  软件源里还没有任何软件。'
     if (-not $loaded.Ok) { return }
     $items = @($loaded.Items)

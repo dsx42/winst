@@ -38,6 +38,11 @@ function Get-SourcePageHtml {
         $result.Error = ('无法打开{0} {1}：{2}' -f $Label, $PageUrl, $_.Exception.Message)
         return $result
     }
+    # IWR 通道没有浏览器会话可以等校验放行：拿到人机校验页就如实报被拦，不当正常页面继续匹配。
+    if (Test-WinstBotChallengePage -Html ([string]$response.Content)) {
+        $result.Error = ('{0} {1} 要求人机验证，自动抓取没有通过；可改用 fetchWith: browser 让系统浏览器处理校验。' -f $Label, $PageUrl)
+        return $result
+    }
     $result.Ok = $true
     if ($response.FinalUri) { $result.BaseUrl = $response.FinalUri }
     $result.Html = [string]$response.Content

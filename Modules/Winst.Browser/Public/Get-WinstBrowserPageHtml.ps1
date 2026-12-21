@@ -92,6 +92,7 @@ function Get-WinstBrowserPageHtml {
                     '--no-default-browser-check'
                     '--disable-extensions'
                     '--disable-features=UserAgentClientHint'
+                    '--disable-blink-features=AutomationControlled'
                     ('--user-agent=' + (Format-WinstCommandArgument -Value $ua))
                     ('--user-data-dir=' + (Format-WinstCommandArgument -Value $profileDir))
                     '--virtual-time-budget=8000'
@@ -133,6 +134,18 @@ function Get-WinstBrowserPageHtml {
                     }
                     Reset-WinstBrowserProfile -Deadline $deadline
                     continue
+                }
+
+                # 站点返回人机校验页：这不是「页面结构变了」，清单也没有错。等它自动放行，耗尽后如实报被拦。
+                if (Test-WinstBotChallengePage -Html $html) {
+                    if ($round -eq 1) {
+                        # 第一轮就撞上挑战页：多半是 profile 里的凭据失效，换一个干净 profile 再试一轮。
+                        $lastError = '下载页要求人机验证'
+                        Reset-WinstBrowserProfile -Deadline $deadline
+                        continue
+                    }
+                    $result.Error = ('下载页 {0} 要求人机验证，自动抓取没有通过；清单地址本身未确认有误。' -f $Url)
+                    return $result
                 }
 
                 $result.Html = $html

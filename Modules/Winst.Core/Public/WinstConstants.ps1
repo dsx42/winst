@@ -29,7 +29,7 @@ function Get-WinstProductVersion {
     [OutputType([string])]
     param()
 
-    return '2026.12.4'
+    return '2026.12.21'
 }
 
 function Get-WinstOfficialManifestUrl {

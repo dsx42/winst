@@ -57,6 +57,13 @@ function Get-WinstBrowserClickedLink {
             }
             $firstStep = $true
 
+            # 人机校验页会随时间自动放行：在整体截止时间内轮询，耗尽后如实报「要求人机验证」，
+            # 而不是把校验页当正常 DOM 继续点击，得出「页面结构变了」的误报。
+            if (Wait-WinstBrowserChallengeCleared -Session $session -Url $Url -Deadline $overallDeadline) {
+                $lastError = ('页面 {0} 要求人机验证，自动取址没有通过；清单地址本身未确认有误。' -f $Url)
+                continue
+            }
+
             foreach ($step in $ClickSpecs) {
                 if ($session.Downloads.Count -gt 0) { break }
                 $stepLabel = Format-LinkSpec -Spec $step
@@ -84,6 +91,11 @@ function Get-WinstBrowserClickedLink {
                 } else {
                     $reason = ''
                     if ($stepResult.Error) { $reason = ('：{0}' -f $stepResult.Error) }
+                    # 「校验没通过」不是页面结构变了：措辞分开，避免让人去改一份本来正确的清单。
+                    if ([string]$stepResult.Error -like '*人机校验*') {
+                        $lastError = ('页面 {0} 内嵌的人机校验没有通过，下载按钮因此没有渲染；清单地址本身未确认有误。' -f $Url)
+                        break
+                    }
                     $result.Notes += ('点击步骤「{0}」没有点到（{1}）{2}' -f $stepLabel, '可能页面结构变了', $reason)
                 }
             }
@@ -104,6 +116,13 @@ function Get-WinstBrowserClickedLink {
 
             if ($session.Downloads.Count -eq 0) {
                 $lastError = ('点击下载页 {0} 上的按钮后，浏览器没有发起任何下载（页面结构或交互流程可能变了）' -f $Url)
+                # 没有下载事件时先区分「被拦」与「页面变了」：页面内嵌的校验控件没通过时，
+                # 依赖它的下载按钮永不渲染，报「页面结构变了」会让人去改一份本来正确的清单。
+                $pendingHtml = [string](Get-WinstDevToolsValue -Session $session -Expression 'document.documentElement.outerHTML')
+                if (Test-WinstBotChallengePending -Html $pendingHtml) {
+                    $lastError = ('页面 {0} 内嵌的人机校验没有通过，下载按钮因此没有出现；清单地址本身未确认有误。' -f $Url)
+                    continue
+                }
                 $candidates = @(Get-DistinctValues -Values @($session.Requests))
                 if ($candidates.Count -gt 0) {
                     $shown = @($candidates | Select-Object -First 5)

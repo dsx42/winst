@@ -17,6 +17,8 @@ function Invoke-WinstUpdateTargets {
           缺省优先**安装时选择的那个来源**（安装记录 `manifestOrigin`），它不可用、或它没有比本机更新的版本
           而别的来源有 → 回退到「有更新版本」的来源并说明；都没命中才按默认优先级
           （本地清单 → 内置源 → 其它按添加顺序）。
+        - `-BatchUpdate` 表示「一批更新」（`update --all` / 菜单「全部更新」/ 已下载包与软件列表的批量更新）：
+          与单独更新一条同一套判定，差别只在 package 来源的「取包前」判定——批量更新不预先下载拿不准的包。
         - external 记录规则：installer 类可更新（成功后转为 winst 管理）；
           免安装版 / 单文件程序一律只报告、不覆盖。
         单条软件的判定与执行见 Invoke-WinstUpdateEntry；汇总与退出码见 Write-WinstUpdateExitCode。
@@ -35,6 +37,7 @@ function Invoke-WinstUpdateTargets {
         [switch]$NoRefresh,
         [switch]$FilesOnly,
         [switch]$ForceSystemItems,
+        [switch]$BatchUpdate,
         [string]$SourceName = ''
     )
 
@@ -63,6 +66,7 @@ function Invoke-WinstUpdateTargets {
         updated = 'Updated'; skipped = 'Skipped'; cancelled = 'Skipped'; external = 'Reported'; failed = 'Failed'
     }
     $allTargets = @($targets.Explicit).Count -eq 0
+    $batchUpdate = $BatchUpdate -or $allTargets
     foreach ($id in @($targets.TargetIds)) {
         $itemNetwork = $false
         try {
@@ -74,8 +78,8 @@ function Invoke-WinstUpdateTargets {
             }
             $installedTargets++
             $one = Invoke-WinstUpdateEntry -SourceLookup $sourceLookup -Context $Context -Id $id -Ledger $ledger -RowById $targets.RowById `
-                -AllTargets:$allTargets -Check:$Check -DownloadOnly:$DownloadOnly -Force:$Force -Yes:$Yes -Quiet:$Quiet `
-                -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems -SourceName $SourceName
+                -Check:$Check -DownloadOnly:$DownloadOnly -Force:$Force -Yes:$Yes -Quiet:$Quiet `
+                -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems -BatchUpdate:$batchUpdate -SourceName $SourceName
             $itemNetwork = $one.Network
             if ($one.RefreshState) { $state = Read-WinstCommandState -Context $Context }
         } catch [System.Management.Automation.PipelineStoppedException] { throw

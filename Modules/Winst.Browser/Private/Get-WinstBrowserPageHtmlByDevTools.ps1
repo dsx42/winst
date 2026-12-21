@@ -54,6 +54,23 @@ function Get-WinstBrowserPageHtmlByDevTools {
                 continue
             }
 
+            # 人机校验页会随时间自动放行：在整体截止时间内轮询，耗尽后如实报「要求人机验证」，
+            # 而不是把校验页当正常 DOM 继续匹配，得出「清单写错」的误报。
+            $challengeDeadline = [DateTime]::UtcNow.AddSeconds(30)
+            if ($Deadline -lt $challengeDeadline) { $challengeDeadline = $Deadline }
+            while (Test-WinstBotChallengePage -Html $html) {
+                if ([DateTime]::UtcNow -ge $challengeDeadline) {
+                    $lastError = ('页面 {0} 要求人机验证，自动抓取没有通过；清单地址本身未确认有误。' -f $Url)
+                    continue 2
+                }
+                Wait-WinstDevToolsMessages -Session $session -Milliseconds 1500
+                $html = [string](Get-WinstDevToolsValue -Session $session -Expression 'document.documentElement.outerHTML')
+                if (-not $html) {
+                    $lastError = 'DevTools 取回的页面内容为空'
+                    continue 2
+                }
+            }
+
             $result.Html = $html
             if ($null -ne $Sessions) {
                 $result.BaseUrl = Get-WinstDevToolsValue -Session $session -Expression 'document.baseURI'

@@ -9,7 +9,7 @@ function Invoke-WinstUpdateEntry {
     #>
     param([hashtable]$Context, [string]$Id, $Ledger, $RowById, [switch]$Check, [switch]$DownloadOnly,
         [switch]$Force, [switch]$Yes, [switch]$Quiet, [switch]$FilesOnly,
-        [switch]$ForceSystemItems, [switch]$AllTargets, [string]$SourceName, [hashtable]$SourceLookup)
+        [switch]$ForceSystemItems, [switch]$BatchUpdate, [string]$SourceName, [hashtable]$SourceLookup)
 
     $installedVersion = Get-EntryString -Entry $ledger -Key 'version'
     $displayName = $Id
@@ -60,6 +60,7 @@ function Invoke-WinstUpdateEntry {
 
     # 先按当前来源的身份规则回读系统记录。
     $probeMethod = ''
+    $probeDetected = $null
     if ($probeEntry) {
         $probePlan = Get-EntryValue -Entry $probeEntry -Key 'Plan' -Default $null
         $probeMethod = Get-EntryString -Entry (Get-EntryValue -Entry $probePlan -Key 'detect' -Default $null) -Key 'method'
@@ -78,6 +79,7 @@ function Invoke-WinstUpdateEntry {
             }
             if ($probe.Ok) {
                 $installedVersion = [string]$probe.Version
+                $probeDetected = $probe
             } elseif (-not $probe.Found) {
                 # 完整查询确认目标身份不存在时，才丢弃旧台账版本。
                 $installedVersion = ''
@@ -96,12 +98,15 @@ function Invoke-WinstUpdateEntry {
         }
     }
 
-    # 已安装版本未知时先尝试修复安装记录：用软件源里最新解析的检测定义重新识别一次并更正台账。
-    # 只有 registry / appx 才有「按系统记录确认身份」这一步，其它检测方式重跑同一套规则没有意义；
-    # 预览模式跳过修复。修复失败保留查询结果，不以旧台账证明软件仍存在。
+    # 台账与系统记录不一致时先把台账改对，否则会陷入死循环：
+    # 列表页读台账版本（说可更新）→ 执行按系统记录判定（说已是最新）→ 回列表台账没变（又说可更新）。
+    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
     $installedVersionUnknown = (-not $installedVersion -or $installedVersion -ieq 'unknown')
-    if ($installedVersionUnknown -and @('registry', 'appx') -contains $probeMethod -and
-        -not [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)) {
+    $ledgerVersion = Get-EntryString -Entry $ledger -Key 'version'
+    if ($installedVersionUnknown -and @('registry', 'appx') -contains $probeMethod -and -not $dryRun) {
+        # 已安装版本未知时先尝试修复安装记录：用软件源里最新解析的检测定义重新识别一次并更正台账。
+        # 只有 registry / appx 才有「按系统记录确认身份」这一步，其它检测方式重跑同一套规则没有意义；
+        # 预览模式跳过修复。修复失败保留查询结果，不以旧台账证明软件仍存在。
         try {
             $synced = Sync-WinstInstalledRecord -Context $Context -Id $Id
         } catch {
@@ -119,6 +124,21 @@ function Invoke-WinstUpdateEntry {
             }
         } elseif ($synced -and -not $synced.Ok -and -not $Quiet -and [string]$synced.Error) {
             Write-Host ('  {0}: 修复安装记录未完成 —— {1}' -f $displayName, [string]$synced.Error) -ForegroundColor DarkYellow
+        }
+    } elseif ($probeDetected -and -not $dryRun -and $ledgerVersion -cne $installedVersion) {
+        # 本次探测已确认系统记录里的版本，按它更正台账；旧版本登记一并按本次检测结果重写。
+        # 更正失败不阻断本次更新。
+        try {
+            $null = Update-WinstInstalledAppFields -InstallRoot $Context.InstallRoot -Id $Id -Entry $ledger `
+                -Fields @{ version = $installedVersion; oldVersions = @(ConvertTo-WinstLedgerOldVersions -OldVersions $probeDetected.OldVersions) }
+            $ledger = Get-WinstInstalledApp -State (Read-WinstState -InstallRoot $Context.InstallRoot).State -Id $Id
+            if (-not $Quiet) {
+                Write-Host ('  {0}: 安装记录已按系统记录更正为 {1}（原记录 {2}）。' -f $displayName, $installedVersion, $ledgerVersion) -ForegroundColor DarkGray
+            }
+        } catch {
+            if (-not $Quiet) {
+                Write-Host ('  {0}: 安装记录更正失败 —— {1}' -f $displayName, $_.Exception.Message) -ForegroundColor DarkYellow
+            }
         }
     }
     # 检查与执行固定使用同一来源，比较结果和实际安装计划必须对应。
@@ -154,7 +174,7 @@ function Invoke-WinstUpdateEntry {
     if ($snap.VersionFromPackage -and (-not $latest -or -not $snap.Comparable)) {
         $verdict = Get-WinstUpdateVerdict -VersionFromPackage $true -RemoteFresh $snap.RemoteFresh `
             -BestVersion $latest -CurrentVersion $installedVersion
-        if ($Check -or ($AllTargets -and -not $Force -and -not $DownloadOnly -and -not $verdict.HasUpdate)) {
+        if ($Check -or ($BatchUpdate -and -not $Force -and -not $DownloadOnly -and -not $verdict.HasUpdate)) {
             $entryResult.Action = if ($verdict.HasUpdate) { 'check' } else { 'unknown' }
             $entryResult.Message = [string]$verdict.Hint
             if (-not $Quiet) { Write-Host ('  {0}: {1}。' -f $displayName, $entryResult.Message) -ForegroundColor DarkYellow }

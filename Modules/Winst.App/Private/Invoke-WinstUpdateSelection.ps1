@@ -49,7 +49,7 @@ function Invoke-WinstUpdateSelection {
         # 运行中的软件仍会问一次（不擅自结束用户正在用的程序）。
         Write-Host ''
         Write-Host ('  将更新上面全部 {0} 个软件。' -f $updatableIds.Count) -ForegroundColor Gray
-        $done = Invoke-WinstUpdateTargets -Context $Context -Ids @($updatableIds) -Yes
+        $done = Invoke-WinstUpdateTargets -Context $Context -Ids @($updatableIds) -Yes -BatchUpdate
         $result.Executed = $true
         $result.Updated = [int]$done.Updated
         $result.Failed = [int]$done.Failed

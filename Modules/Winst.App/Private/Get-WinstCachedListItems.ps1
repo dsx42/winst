@@ -10,7 +10,8 @@ function Get-WinstCachedListItems {
     param([hashtable]$Context, [switch]$Silent)
 
     # 展示项、按需刷新与总览重建都在 Get-WinstCachedOverviewReady 里（与 CLI 同一段逻辑）
-    $ready = Get-WinstCachedOverviewReady -Context $Context
+    # 进入页面时校对台账（-Repair）；动作后的重新载入（-Silent）不重复校对。
+    $ready = Get-WinstCachedOverviewReady -Context $Context -Repair:(-not $Silent)
     if (-not $ready.Ok) {
         Write-Host ''
         Write-Host ('  {0}' -f $ready.Error) -ForegroundColor Red

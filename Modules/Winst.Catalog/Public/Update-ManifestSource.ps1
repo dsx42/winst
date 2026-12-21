@@ -15,7 +15,7 @@ function Update-ManifestSource {
         取得清单见 Get-WinstManifestPayload；解析见 Invoke-WinstManifestResolve；
         失败保留 / 按需合并见 Merge-WinstFailedAppResults / Merge-WinstOnDemandApps。
     .OUTPUTS
-        @{ Success; Version; Message; Network; Apps; Resolved; ResolveFailed; Total }
+        @{ Success; Version; Message; Network; Apps; Resolved; ResolveFailed; Retained; Total }
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
@@ -35,7 +35,7 @@ function Update-ManifestSource {
     try {
         $result = @{
             Success = $false; Version = ''; Message = ''; Network = $false
-            Apps = @(); Resolved = 0; ResolveFailed = 0; Total = 0
+            Apps = @(); Resolved = 0; ResolveFailed = 0; Retained = 0; Total = 0
         }
 
         if (-not $name) { $result.Message = '软件源名称缺失'; return $result }
@@ -91,21 +91,20 @@ function Update-ManifestSource {
             $resolvedCount = [int]$merge.Resolved
         }
 
-        $retainNote = ''
-        if ($retained -gt 0) {
-            $retainNote = ('；本次检测失败 {0} 个，已保留上次成功结果' -f $retained)
-        }
-
         $result.Apps = $apps
         $result.Resolved = $succeeded
         $result.ResolveFailed = $failed
+        $result.Retained = $retained
         $result.Total = $entries.Count
 
         $options = Get-WinstState -Name WinstOptions
         if ($options -and $options.DryRun) {
             $result.Success = $true
             $result.Version = $manifestVersion
-            $result.Message = ('（预览）共 {0} 个软件，可用 {1} / 有误 {2}{3}（未保存）' -f $entries.Count, $succeeded, $failed, $retainNote)
+            $result.Message = Format-WinstManifestRefreshMessage -IsLocal:$isLocal -ReusedFromCache:$reusedFromCache `
+                -Version $manifestVersion -EntryCount $entries.Count -Succeeded $succeeded -Failed $failed `
+                -ResolvedCount $resolvedCount -OnDemand:([bool]$onlySet) -Retained $retained
+            $result.Message = ('（预览）{0}（未保存）' -f $result.Message)
             return $result
         }
 
@@ -121,7 +120,7 @@ function Update-ManifestSource {
         $result.Version = $manifestVersion
         $result.Message = Format-WinstManifestRefreshMessage -IsLocal:$isLocal -ReusedFromCache:$reusedFromCache `
             -Version $manifestVersion -EntryCount $entries.Count -Succeeded $succeeded -Failed $failed `
-            -ResolvedCount $resolvedCount -OnDemand:([bool]$onlySet) -RetainNote $retainNote
+            -ResolvedCount $resolvedCount -OnDemand:([bool]$onlySet) -Retained $retained
         return $result
     } finally {
         # 提前返回或抛错时也让下次依赖查询重建索引，持久化和会话回退由写入方失效。

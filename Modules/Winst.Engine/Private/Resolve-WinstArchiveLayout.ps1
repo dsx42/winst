@@ -4,6 +4,9 @@ function Resolve-WinstArchiveLayout {
     <#
     .SYNOPSIS
         定位一个交付目录，只在交付单个文件或多个选中路径时创建 .winst-layout。
+    .DESCRIPTION
+        stripTopDir / extractFiles 的每条路径都经 Resolve-WinstArchivePath 定位：允许 * / ? 通配
+        （含通配时必须恰好命中一项），命中目录取其内容、命中文件取自身。
     #>
     param([string]$TempRoot, $StripTopDir, [string[]]$ExtractFiles)
 
@@ -22,11 +25,9 @@ function Resolve-WinstArchiveLayout {
     $selected = New-Object 'System.Collections.Generic.List[string]'
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($one in $ExtractFiles) {
-        $safe = Resolve-WinstSafeChildPath -Root $TempRoot -Child $one -Label '软件源里的解压路径'
+        $safe = Resolve-WinstArchivePath -Root $TempRoot -Child $one -Label '软件源里的解压路径'
         if (-not $safe.Ok) { throw $safe.Error }
         if (-not $seen.Add($safe.Path)) { continue }
-        if (-not (Test-WinstFileSystemPath -Path $safe.Path)) { throw ('压缩包缺少所需路径：' + $one) }
-        Assert-WinstSafeWritePath -Path $safe.Path
         $selected.Add($safe.Path)
     }
     if ($selected.Count -eq 1 -and (Test-WinstFileSystemPath -Path $selected[0] -PathType Container)) {

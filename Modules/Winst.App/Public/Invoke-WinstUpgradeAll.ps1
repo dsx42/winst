@@ -52,5 +52,6 @@ function Invoke-WinstUpgradeAll {
     # 上面已经列出全部内容并确认过，执行时不逐个询问（每个软件的动作仍会完整打印出来）
     Write-Host ''
     Write-Host '  正在更新（每个软件的动作会逐条打印）…' -ForegroundColor Gray
-    $null = Invoke-WinstUpdateTargets -Context $Context -Ids $ids -Yes
+    # 与 `update --all` 同一口径：这是一批更新，package 来源按批量规则判定。
+    $null = Invoke-WinstUpdateTargets -Context $Context -Ids $ids -Yes -BatchUpdate
 }
