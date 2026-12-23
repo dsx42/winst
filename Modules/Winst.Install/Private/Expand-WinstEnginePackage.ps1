@@ -8,7 +8,7 @@ function Expand-WinstEnginePackage {
         @{ Ok; Error }
     #>
     param([hashtable]$Context, [string]$Id, $Plan, [string]$InstallDir, [string]$ArchivePath, [switch]$Quiet,
-        [bool]$Clean = $true, [string[]]$Keep = @())
+        [bool]$Clean = $true, [string[]]$Keep = @(), [hashtable]$RestoreQuery)
 
     $install = Get-EntryValue -Entry $Plan -Key 'install' -Default $null
     $method = Get-EntryString -Entry $install -Key 'method'
@@ -16,6 +16,7 @@ function Expand-WinstEnginePackage {
         return @{ Ok = $false; Error = ('{0} 的类型不是绿色版（{1}），无法自动安装' -f $Id, $method) }
     }
 
+    $payload = @{ Ok = $true; Error = ''; RestoreItems = $null }
     try {
         Invoke-WinstFileStep -Name '文件阶段' -Quiet:$Quiet -Action {
             $stage = ''
@@ -41,6 +42,7 @@ function Expand-WinstEnginePackage {
                 Invoke-WinstFileStep -Name '准备引擎' -Quiet:$Quiet -Action {
                     Initialize-WinstEngineStage -Id $Id -Plan $Plan -SourceDir $layout.SourceDir
                 }
+                if ($RestoreQuery) { $payload.RestoreItems = Get-WinstRestoreItems @RestoreQuery }
                 $delivery = Move-WinstStagedInstall -StageDir $stage -SourceDir $layout.SourceDir -InstallDir $target -Id $Id -Clean:$Clean -Keep $Keep -Quiet:$Quiet
             } catch {
                 $delivery = @{ Ok = $false; Error = $_.Exception.Message }
@@ -48,7 +50,7 @@ function Expand-WinstEnginePackage {
             if ($stage) { $delivery = Complete-WinstFileStage -StageDir $stage -Delivery $delivery -Quiet:$Quiet }
             if (-not $delivery.Ok) { throw $delivery.Error }
         }
-        return @{ Ok = $true; Error = '' }
+        return $payload
     } catch {
         return @{ Ok = $false; Error = ('安装引擎失败：' + $_.Exception.Message) }
     }

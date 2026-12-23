@@ -78,6 +78,13 @@ function Complete-WinstInstallPlan {
     $plan['addToPath'] = $pathList
     $plan['shortcuts'] = [ordered]@{ desktop = $desktop; startMenu = $startMenu }
     $plan['postInstall'] = $postList
+    $restore = Get-EntryValue -Entry $Entry -Key 'restoreOnUpdate'
+    if ($type -eq 'portable' -and $null -ne $restore) {
+        $plan['restoreOnUpdate'] = New-WinstRestoreOnUpdateBlock -Restore $restore -Version $Version
+    } else {
+        # 以其它缓存版本重建计划时，不沿用旧定义的恢复命令。
+        $plan.Remove('restoreOnUpdate')
+    }
     $plan['detect'] = $detectBlock
     $plan['uninstall'] = $uninstallBlock
     $plan['notes'] = $notes

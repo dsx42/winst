@@ -50,6 +50,7 @@ function Invoke-WinstAppInstall {
 
     # —— 初始化：id / 类型 / 版本 / 目录 / 取包判定 / 台账 ——
     $packageLock = $null
+    $restoreItems = $null
     $previousInstallingIds = Get-WinstState -Name WinstInstallingAppIds
     try {
         if (-not $dryRun) {
@@ -214,8 +215,9 @@ function Invoke-WinstAppInstall {
             'companionOnly' { }
             'portable' {
                 $payload = Install-WinstPortablePayload -Context $Context -Plan $Plan -Install $install -InstallDir $installDir `
-                    -PrimaryPath $primaryPath -Overwrite:$Overwrite -Keep $Keep -Quiet:$Quiet
+                    -PrimaryPath $primaryPath -Overwrite:$Overwrite -Keep $Keep -Quiet:$Quiet -Installed:([bool]($ledger -or $detected)) -Offline:$offline
                 if (-not $payload.Ok) { $result.Error = [string]$payload.Error; return $result }
+                $restoreItems = $payload['RestoreItems']
                 $postInstallCopyApplied = Get-EntryBool -Entry $payload -Key 'PostInstallCopyApplied'
             }
             'file' {
@@ -258,7 +260,7 @@ function Invoke-WinstAppInstall {
 
         # —— ③ 复制 / 改名 ④ 环境变量 / PATH / 快捷方式 ⑤ 安装后命令 ——
         $system = Invoke-WinstApplySystemItems -Context $Context -Plan $Plan -InstallDir $installDir `
-            -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems -Ledger $ledger -Quiet:$Quiet -SkipCopy:$postInstallCopyApplied
+            -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems -Ledger $ledger -Quiet:$Quiet -SkipCopy:$postInstallCopyApplied -RestoreItems $restoreItems
         $final = Get-WinstInstallFinalVersion -Context $Context -Plan $Plan -InstallDir $installDir `
             -Version $version -Ledger $ledger -Quiet:$Quiet
         $finalVersion = [string]$final.Version
@@ -290,6 +292,7 @@ function Invoke-WinstAppInstall {
         }
         return $result
     } finally {
+        if ($null -ne $restoreItems) { $restoreItems.Clear() }
         if ($null -ne $packageLock) { $packageLock.Dispose() }
         $null = Set-WinstState -Name WinstInstallingAppIds -Value $previousInstallingIds
     }

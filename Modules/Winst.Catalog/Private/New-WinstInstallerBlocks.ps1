@@ -72,7 +72,7 @@ function New-WinstInstallerBlocks {
         }
     }
     $ignoredFields = @()
-    foreach ($key in @('stripTopDir', 'portableMode', 'keep', 'mainExe', 'addToPath', 'env', 'shortcuts', 'postInstallCopy', 'postInstall')) {
+    foreach ($key in @('stripTopDir', 'portableMode', 'keep', 'mainExe', 'addToPath', 'env', 'shortcuts', 'postInstallCopy', 'postInstall', 'restoreOnUpdate')) {
         # 主包是压缩包（声明了 installerExe）时，stripTopDir 是解压规则、不是「多余设置」
         if ($key -eq 'stripTopDir' -and $installerExeRel) { continue }
         $value = Get-EntryValue -Entry $Entry -Key $key -Default $null

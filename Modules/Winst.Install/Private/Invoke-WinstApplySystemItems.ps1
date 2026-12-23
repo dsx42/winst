@@ -25,7 +25,7 @@ function Invoke-WinstApplySystemItems {
         引擎已在暂存目录完成复制改名时跳过，避免重复执行移动规则。
     #>
     param([hashtable]$Context, $Plan, [string]$InstallDir, [switch]$FilesOnly, [switch]$ForceSystemItems,
-        $Ledger, [switch]$Quiet, [switch]$SkipCopy)
+        $Ledger, [switch]$Quiet, [switch]$SkipCopy, [System.Collections.IDictionary]$RestoreItems)
 
     $systemItems = @{ AppliedEnv = @(); AppliedPath = @(); AppliedShortcuts = @(); Notes = @(); ShortcutHashes = @{} }
     if (-not $InstallDir) { return @{ Items = $systemItems; Skipped = $false; Error = '' } }
@@ -80,6 +80,14 @@ function Invoke-WinstApplySystemItems {
 
     } catch {
         return @{ Items = $systemItems; Skipped = $systemItemsSkipped; Error = ('应用系统项失败：{0}' -f $_.Exception.Message) }
+    }
+    if ($null -ne $RestoreItems -and $RestoreItems.psbase.Count) {
+        try {
+            Invoke-WinstRestoreOnUpdate -Restore $Plan.restoreOnUpdate -Before $RestoreItems `
+                -InstallDir $InstallDir -InstallRoot $Context.InstallRoot -Quiet:$Quiet
+        } catch {
+            return @{ Items = $systemItems; Skipped = $systemItemsSkipped; Error = ('主程序已落位，软件包恢复失败：' + $_.Exception.Message) }
+        }
     }
     return @{ Items = $systemItems; Skipped = $systemItemsSkipped; Error = '' }
 }

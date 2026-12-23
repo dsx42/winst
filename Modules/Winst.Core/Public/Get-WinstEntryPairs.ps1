@@ -12,7 +12,8 @@ function Get-WinstEntryPairs {
     $pairs = New-Object 'System.Collections.Generic.List[object]'
     if ($null -eq $Entry) { return @() }
     if ($Entry -is [System.Collections.IDictionary]) {
-        foreach ($key in @($Entry.Keys)) { $pairs.Add(@([string]$key, $Entry[$key])) }
+        # 条件对象可包含名为 Keys 的字段，应枚举字典自身的键集合。
+        foreach ($key in $Entry.psbase.Keys) { $pairs.Add(@([string]$key, $Entry[$key])) }
         return $pairs.ToArray()
     }
     if ($Entry -is [string]) { return @() }

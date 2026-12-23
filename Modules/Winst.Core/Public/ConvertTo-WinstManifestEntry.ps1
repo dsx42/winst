@@ -9,7 +9,7 @@ function ConvertTo-WinstManifestEntry {
 
     $entryFields = @('id', 'name', 'description', 'homepage', 'type', 'group', 'dependencies', 'version',
         'source', 'stripTopDir', 'extractFiles', 'portableMode', 'keep', 'mainExe', 'addToPath', 'env',
-        'shortcuts', 'postInstallCopy', 'postInstall', 'installArgs', 'uninstallArgs', 'installerExe',
+        'shortcuts', 'postInstallCopy', 'postInstall', 'restoreOnUpdate', 'installArgs', 'uninstallArgs', 'installerExe',
         'processes', 'uninstall', 'detect')
     $entryStrings = @('id', 'name', 'description', 'homepage', 'type', 'group', 'version', 'portableMode', 'mainExe', 'installArgs', 'uninstallArgs', 'installerExe')
     $copy = Copy-WinstManifestFields -Value $Entry -Label '条目' -Fields $entryFields -Strings $entryStrings
@@ -301,14 +301,34 @@ function ConvertTo-WinstManifestEntry {
         if ($null -eq $owner -or -not $owner.Contains($key)) { continue }
         $commands = @()
         foreach ($command in @($owner[$key])) {
-            $commandCopy = Copy-WinstManifestFields -Value $command -Label $field -Fields @('exe', 'args', 'timeoutSec', 'requireAdmin') -Strings @('exe', 'args') -Booleans @('requireAdmin')
-            if ($commandCopy.Contains('timeoutSec')) {
-                $seconds = 0
-                if (-not [int]::TryParse([string]$commandCopy['timeoutSec'], [ref]$seconds) -or $seconds -le 0) { throw ($field + '.timeoutSec 必须是正整数') }
-            }
-            $commands += $commandCopy
+            $commands += Copy-WinstManifestCommand -Value $command -Label $field
         }
         $owner[$key] = $commands
+    }
+    if ($copy.Contains('restoreOnUpdate')) {
+        $restore = Copy-WinstManifestFields -Value $copy['restoreOnUpdate'] -Label 'restoreOnUpdate' -Fields @('list', 'install')
+        $list = Copy-WinstManifestCommand -Value $restore['list'] -Label 'restoreOnUpdate.list' -ExtraStrings @('jsonPath', 'itemPath') -ExtraFields @('where')
+        if ($list.Contains('where')) {
+            $where = $list['where']
+            if ($where -isnot [System.Collections.IDictionary] -and $where -isnot [pscustomobject]) {
+                throw 'restoreOnUpdate.list.where 必须是对象'
+            }
+            foreach ($pair in @(Get-WinstEntryPairs -Entry $where)) {
+                if (-not $pair[0].Trim()) { throw 'restoreOnUpdate.list.where 不能使用空字段路径' }
+                $value = $pair[1]
+                if ($value -isnot [string] -and $value -isnot [bool] -and $value -isnot [int] -and
+                        $value -isnot [long] -and $value -isnot [double] -and $value -isnot [decimal]) {
+                    throw ('restoreOnUpdate.list.where.' + $pair[0] + ' 必须是字符串、布尔值或数字')
+                }
+            }
+        }
+        $install = Copy-WinstManifestCommand -Value $restore['install'] -Label 'restoreOnUpdate.install' -ExtraStrings @('type', 'version') -ExtraFields @('append')
+        if ($install.Contains('append')) {
+            $fields = @('lastSuffix', 'versionSeparator')
+            $install['append'] = Copy-WinstManifestFields -Value $install['append'] -Label 'restoreOnUpdate.install.append' `
+                -Fields ($fields + 'batch') -Strings $fields -Booleans @('batch')
+        }
+        $copy['restoreOnUpdate'] = [ordered]@{ list = $list; install = $install }
     }
     return $copy
 }

@@ -3,7 +3,7 @@
 function Invoke-WinstCommandList {
     <#
     .SYNOPSIS
-        执行一组清单命令（postInstall / uninstall.commands 共用）：[{ exe, args, timeoutSec, requireAdmin }]。
+        执行一组清单命令（postInstall / uninstall.commands / 软件包恢复共用）：[{ exe, args, timeoutSec, requireAdmin }]。
     .DESCRIPTION
         - exe / args 都支持 {installDir} / {installRoot} 占位符与 %VAR% 环境变量引用（如 MPC-VR 用
           %SystemRoot%\System32\regsvr32.exe 按 "{installDir}\MpcVideoRenderer64.ax" 注册 / 注销滤镜）；
@@ -24,30 +24,25 @@ function Invoke-WinstCommandList {
         [string]$Label,
         [string]$InstallDir,
         [string]$InstallRoot,
-        [switch]$ShowCommand
+        [switch]$ShowCommand,
+        [string]$RestoreArguments
     )
 
+    $successCodes = @(0, 1641, 3010)
+    if ($RestoreArguments) { $successCodes = @(0) }
     foreach ($command in @($Commands)) {
-        $expanded = Expand-WinstPlanCommand -Command $command -InstallDir $InstallDir -InstallRoot $InstallRoot
+        try {
+            $expanded = Resolve-WinstPlanCommand -Command $command -InstallDir $InstallDir -InstallRoot $InstallRoot -Label $Label -SafeRelative:([bool]$RestoreArguments)
+        } catch {
+            return @{ Ok = $false; Error = $_.Exception.Message }
+        }
         $exePath = $expanded.Exe
+        $timeoutSec = $expanded.TimeoutSec
         $argsText = $expanded.Arguments
-        if (-not $exePath) { continue }
-        if (-not $expanded.PathSafe) {
-            return @{ Ok = $false; Error = ('{0}要执行的程序路径含双引号或控制字符，已拒绝执行：{1}' -f $Label, $exePath) }
-        }
-        if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
-            return @{ Ok = $false; Error = ('{0}要执行的程序不存在：{1}' -f $Label, $exePath) }
-        }
-        # 参数是清单声明的命令行片段，允许带引号；但不允许出现换行等控制字符
-        if ($argsText -match '[\x00-\x1F]') {
-            return @{ Ok = $false; Error = ('{0}的参数含有换行等控制字符，已拒绝执行：{1}' -f $Label, $exePath) }
-        }
-        $timeoutSec = Get-EntryInt -Entry $command -Key 'timeoutSec' -Default 600
-        if ($timeoutSec -le 0) { $timeoutSec = 600 }
-
-        # requireAdmin：必须先提权的命令（regsvr32 注册 / 注销滤镜等）在这里前置检查，别让用户拿到一个看不懂的退出码
-        if ((Get-EntryBool -Entry $command -Key 'requireAdmin') -and -not (Test-WinstIsAdministrator)) {
-            return @{ Ok = $false; Error = ('{0}需要管理员权限：{1} {2}；请以管理员身份运行 winst 后重试' -f $Label, $exePath, $argsText).TrimEnd() }
+        # 动态参数已逐项转义，固定模板展开完再追加，包名中的环境变量和占位符保留原文。
+        if ($RestoreArguments) {
+            if ($argsText) { $argsText += ' ' }
+            $argsText += $RestoreArguments
         }
 
         # 起进程：UseShellExecute = false + 不设 CreateNoWindow = 子进程继承当前控制台，
@@ -77,8 +72,8 @@ function Invoke-WinstCommandList {
             try { $exitCode = $p.ExitCode } catch { $exitCode = $null }
             if ($null -eq $exitCode) {
                 return @{ Ok = $false; Error = ('无法读取{0}的退出码，无法确认执行成功：{1}' -f $Label, $exePath) }
-            } elseif (@(0, 1641, 3010) -notcontains [int]$exitCode) {
-                # 与 Install-WinstInstallerPayload 同一口径：1641 = 已发起重启，3010 = 需重启才能完成
+            } elseif ($successCodes -notcontains [int]$exitCode) {
+                # 普通命令接受重启码，软件包恢复必须正常退出。
                 return @{ Ok = $false; Error = ('{0}失败（退出码 {1}）：{2} {3}' -f $Label, $exitCode, $exePath, $argsText) }
             }
         } finally {

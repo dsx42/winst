@@ -149,7 +149,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 
 推荐把来源版本规则集中写为 `source.version`，每个下载文件的摘要规则集中写为 `source.files[].checksum`，卸载参数写为 `uninstall.args`。这些写法需要 winst v2026.11.11 或更高版本。这些对象是作者配置，解析锁、安装台账中的内部字段不能直接复制到清单。
 
-- 条目及 `source`、`source.version`、`files[]`、`checksum`、`follow`、页面条件、`detect`、`shortcuts`、`uninstall`、复制规则、命令对象中的未知字段会报「不支持字段」，不会静默忽略拼写错误。`env` 的环境变量名与 `match` 的接口字段名由作者指定。
+- 条目及 `source`、`source.version`、`files[]`、`checksum`、`follow`、页面条件、`detect`、`shortcuts`、`uninstall`、复制规则、命令对象中的未知字段会报「不支持字段」，不会静默忽略拼写错误。`env` 的环境变量名、`match` 的接口字段名和 `restoreOnUpdate.list.where` 的筛选路径由作者指定。
 - 声明为字符串的字段不能用数字、对象或 JSON `null` 代替。`version.key` 在 XML 中额外接受非空字符串数组；`version.between` 使用至多两个字符串组成的数组，空数组仅在允许该字段的来源和取版方式中按未配置处理；不适用位置仍报错。
 - 布尔字段推荐使用 JSON `true` / `false`；兼容 `"true"` / `"false"` / `"1"` / `"0"` / `"yes"` / `"no"` / `"on"` / `"off"` 及数字 `1` / `0`，不区分大小写；无法识别的值报错。`stripTopDir` 和 `addToPath` 另有下文说明的路径写法。
 - 在适用的条目类型中，`postInstallCopy` 的每项必须有非空 `from` 与 `to`，`postInstall` / `uninstall.commands` 的每项必须有非空 `exe`。省略整个功能或写空数组表示不用它，填写不完整的规则会报出字段路径与下标。
@@ -196,7 +196,8 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 | `env` | `{}` | `portable` / `file` 的环境变量；必须为对象，值必须为字符串；`{installDir}` 展开为实际安装目录，`%VAR%` 原样写入；作用域按安装目录自动判定（`%USERPROFILE%` 下 → User，否则 Machine） |
 | `shortcuts` | 均为 `false` | `portable` / `file` 的 `desktop` / `startMenu`，目标为主程序；主程序是 `.ps1` 时自动生成同名 `.cmd` 启动器 |
 | `postInstallCopy` | `[]` | `portable` / `file`：安装目录内复制 / 改名（`move: true` 为移动），`from` / `to` 均为相对路径，`from` 支持 `*` / `?` 通配；缺少或空白 `from` / `to` 时报含规则下标的字段错误；`from` 无命中或命中多个即报错；移动文件到 `.exe` 路径时，来源扩展名须为 `.exe` |
-| `postInstall` | `[]` | `portable` / `file`：安装末尾执行的命令。填写方式和成功退出码见[命令条目](#命令条目) |
+| `postInstall` | `[]` | `portable` / `file`：安装后执行的命令。填写方式和成功退出码见[命令条目](#命令条目) |
+| `restoreOnUpdate` | 不启用 | 仅 `portable`，更新或重装时查询原有软件包并在 `postInstall` 后恢复，见[更新后恢复软件包](#更新后恢复软件包restoreonupdate) |
 | `installArgs` | 空 | 仅 `installer`：静默安装参数；应用包安装不使用它；含未闭合双引号或控制字符时清单报错 |
 | `uninstallArgs` | 空 | `uninstall.args` 的根级兼容写法；不能与 `uninstall.args` 同写；应用包卸载不使用它 |
 | `installerExe` | 空 | 仅 `installer`：主包是压缩包时，先解压再运行包内这个安装程序（支持 `{version}` 与 `*` / `?`）；无命中或命中多个即报错；声明它时 `stripTopDir` 表示外层包的解压规则。如果 ZIP 里装的是 MSIX，在 `detect` 里把 `method` 写成 `"appx"`，把 `name` 写成应用包名。这样卸载时才能找到它。 |
@@ -206,9 +207,9 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 
 **不同类型忽略的字段**：
 
-- `installer` 忽略 `stripTopDir`（除非声明了 `installerExe`）、`portableMode`、`keep`、`mainExe`、`addToPath`、`env`、`shortcuts`、`postInstallCopy`、`postInstall` —— 安装位置与系统设置都由安装程序自己管理。写了会记一条提示，不会静默生效。
-- `download` 只保留下载来源与公共元数据；忽略全部安装、进程检测、系统设置、版本检测和卸载字段（`processes` / `stripTopDir` / `extractFiles` / `portableMode` / `keep` / `mainExe` / `addToPath` / `env` / `shortcuts` / `postInstallCopy` / `postInstall` / `installArgs` / `uninstall.args` / `installerExe` / `detect` / `uninstall`）。仅下载的软件也会检查 `env` 里的值是不是文本。`postInstallCopy` 不用于这类软件，只填 `from` 也可能通过检查。
-- `file` 忽略 `stripTopDir`、`extractFiles`、`portableMode`、`keep` 和 `mainExe`。主程序 = 主包落位文件；`postInstallCopy` 中与主包文件名完全一致的 `from` 且 `move: true` 时，主程序取该规则的完整相对路径 `to`（如 `bin/tool.exe`），保留子目录；仅复制不改变主程序。
+- `installer` 忽略 `stripTopDir`（除非声明了 `installerExe`）、`portableMode`、`keep`、`mainExe`、`addToPath`、`env`、`shortcuts`、`postInstallCopy`、`postInstall`、`restoreOnUpdate` —— 安装位置与系统设置都由安装程序自己管理。写了会记一条提示，不会静默生效。
+- `download` 只保留下载来源与公共元数据；忽略全部安装、进程检测、系统设置、版本检测和卸载字段（`processes` / `stripTopDir` / `extractFiles` / `portableMode` / `keep` / `mainExe` / `addToPath` / `env` / `shortcuts` / `postInstallCopy` / `postInstall` / `restoreOnUpdate` / `installArgs` / `uninstall.args` / `installerExe` / `detect` / `uninstall`）。仅下载的软件也会检查 `env` 里的值是不是文本。`postInstallCopy` 不用于这类软件，只填 `from` 也可能通过检查。
+- `file` 忽略 `stripTopDir`、`extractFiles`、`portableMode`、`keep`、`restoreOnUpdate` 和 `mainExe`。主程序 = 主包落位文件；`postInstallCopy` 中与主包文件名完全一致的 `from` 且 `move: true` 时，主程序取该规则的完整相对路径 `to`（如 `bin/tool.exe`），保留子目录；仅复制不改变主程序。
 
 ### 解压配置怎么选
 
@@ -731,14 +732,14 @@ YAML 版本路径须定位到单个版本文本，如 `version` 或 `releases.0.
 
 | 占位符 | 展开为 | 可用位置 |
 |---|---|---|
-| `{version}` | 本次解析出的版本；`source.follow.apiUrl` 使用首响应选中项的版本 | `source.follow.apiUrl`、`files[].url` / `file` / `name` / `checksum.value` / `checksum.file` / `versionListUrl`、`postInstallCopy.from` / `to`、`postInstall` / `uninstall.commands` 的 `exe` / `args`、`installArgs` / `uninstall.args` / `installerExe`、`uninstall.name`、`mainExe`、`keep`、`env` 的值、`addToPath`、`detect.name` / `versionKind` / `pathGlob` / `jsonKey` / `versionArgs` / `exe` |
+| `{version}` | 本次解析出的版本；`source.follow.apiUrl` 使用首响应选中项的版本 | `source.follow.apiUrl`、`files[].url` / `file` / `name` / `checksum.value` / `checksum.file` / `versionListUrl`、`postInstallCopy.from` / `to`、`postInstall` / `uninstall.commands` / `restoreOnUpdate.list` / `restoreOnUpdate.install` 的 `exe` / `args`、`installArgs` / `uninstall.args` / `installerExe`、`uninstall.name`、`mainExe`、`keep`、`env` 的值、`addToPath`、`detect.name` / `versionKind` / `pathGlob` / `jsonKey` / `versionArgs` / `exe` |
 | `{versionMajor}` | 版本号按 `.` 切分的第一段（`2.57.1` → `2`） | 同上 |
 | `{versionMinor}` | 版本号按 `.` 切分的第二段（`2.6.5` → `6`）；版本不足两段时报错，不补零 | 同上 |
 | `{tag}` | 用标签原文匹配文件名。例如 `v1+2` 中的 `+` 匹配加号，在 `re:` 规则里也一样 | github 源的 `files[].file` |
 | `{tag}` | 按网址路径段编码。例如标签 `v1+2` 在下载网址里展开为 `v1%2B2` | github 源的 `files[].url` |
 | `{urlQuery:参数名}` | 本文件下载地址查询串里该参数的值 | `files[].checksum.file` |
-| `{installDir}` / `{installRoot}` | 实际路径 | `installArgs`、`env`、`addToPath`、`postInstall`、`uninstall.commands`、`detect.pathGlob` / `detect.exe`；`postInstallCopy` 只按安装目录内的相对路径使用 |
-| `%VAR%` | `env` / `addToPath` 中原样写入；执行命令前展开 | `env` / `addToPath` / `postInstall` / `uninstall.commands` |
+| `{installDir}` / `{installRoot}` | 实际路径 | `installArgs`、`env`、`addToPath`、`postInstall`、`uninstall.commands`、`restoreOnUpdate.list`、`restoreOnUpdate.install`、`detect.pathGlob` / `detect.exe`；`postInstallCopy` 只按安装目录内的相对路径使用 |
+| `%VAR%` | `env` / `addToPath` 中原样写入；执行命令前展开 | `env` / `addToPath` / `postInstall` / `uninstall.commands` / `restoreOnUpdate.list` / `restoreOnUpdate.install` |
 
 `files[].file` 中的版本占位符只适用于已取得版本的 github 源；page / json / yaml 在识别主包版本前就需要匹配文件，因此主包 `file` 应使用固定文字和通配符。正则规则中的版本值按字面量转义，`{versionMajor}` / `{versionMinor}` 与 `{version}` 遵循相同规则。
 
@@ -746,7 +747,7 @@ YAML 版本路径须定位到单个版本文本，如 `version` 或 `releases.0.
 
 `{installDir}` 与 `%VAR%` 的区别很重要：前者是 winst 自己的路径，后者是对其它环境变量的引用（如 `%JAVA_HOME%\bin`），在 `env` / `addToPath` 中保留下来才能在用户切换版本时自动跟随。
 
-`installArgs` 未写在双引号内的 `{installDir}` / `{installRoot}` 会自动按单个参数加引号；仅展开原模板的占位符，插入路径中的花括号按字面保留。`postInstall` / `uninstall.commands` 的展开顺序是先展开 `%VAR%`，再替换 `{installDir}` / `{installRoot}`；版本占位符在来源解析阶段已经展开。
+`installArgs` 未写在双引号内的 `{installDir}` / `{installRoot}` 会自动按单个参数加引号；仅展开原模板的占位符，插入路径中的花括号按字面保留。`postInstall` / `uninstall.commands` / `restoreOnUpdate.list` / `restoreOnUpdate.install` 的展开顺序是先展开 `%VAR%`，再替换 `{installDir}` / `{installRoot}`；版本占位符在来源解析阶段已经展开。
 
 ### 版本标识器
 
@@ -930,10 +931,104 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 |---|---|---|
 | `exe` | 必填 | 可执行文件；相对路径按安装目录解析，支持 `{installDir}` / `{installRoot}` / `{version}` 与 `%VAR%`；缺少或空白 `exe` 时，清单解析报含规则下标的字段错误，路径含双引号或控制字符、文件不存在时执行失败 |
 | `args` | 空 | 命令行片段（允许带引号）；不允许换行等控制字符 |
-| `timeoutSec` | `600` | 超时秒数；超时按进程树结束并判为该步失败；声明时必须为正整数，非法值报错 |
+| `timeoutSec` | `600` | 超时秒数。取值为正整数，最长等待 `2147483` 秒。超时按进程树结束并判为该步失败 |
 | `requireAdmin` | `false` | 为真时先检查当前进程是否管理员，不是则明确报错、不执行 |
 
 `postInstall` 的退出码不是 `0` / `1641` / `3010` 即安装失败（后两者表示已发起重启 / 需重启才能完成）。`uninstall.commands` 在**删目录 / 跑官方卸载器之前**执行（如 `regsvr32 /u` 注销滤镜时文件还在原地），失败即中止卸载，`--force` 跳过。
+
+## 更新后恢复软件包（`restoreOnUpdate`）
+
+仅 `portable` 可用。省略此对象即不采集、不恢复。启用时须同时提供 `list` 和 `install` 两个命令对象。更新或重装前，winst 用旧版程序执行 `list`。主程序落位、普通 `postInstall` 成功后，winst 按 `install` 的规则恢复软件包，再执行 `list` 核对版本。首次安装与空集合会跳过恢复。执行时机和失败处理见[安装流程](install-flows.md#5-安装后命令)。
+
+`list` 和 `install` 都支持[命令条目](#命令条目)的 `exe`（必填）、`args`（默认空）、`timeoutSec`（默认 `600` 秒，按每次调用计算）、`requireAdmin`（默认 `false`）。查询与恢复命令都要求退出码为 `0`。相对 `exe` 路径必须位于当前安装目录下，不能使用 `..` 或通配符。`args` 需要引号时由作者加上，双引号须成对闭合。
+
+### 查询命令 list
+
+查询命令应当只读、支持离线和重复执行，标准输出须为有效的 JSON。查询范围应限定在本次替换的安装目录，避免把用户目录、其他运行时或虚拟环境中的包一并恢复。
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `jsonPath` | 根节点 | 选取数组。根节点就是数组时省略 |
+| `where` | 不筛选 | 对象。键为相对数组成员的字段路径，值为字符串、布尔或数字。各条件须同时精确匹配，`true` 与 `"true"` 不相等。仅采集旧版时筛选，更新后用完整集合判断已存在的包和验证结果 |
+| `itemPath` | 当前成员 | 筛选后从每个成员中选取包含 `name` 和 `version` 的对象 |
+
+路径用点分隔，数字段表示数组下标，含点的键名用单引号包住。每个选中的对象须提供 `name` 和 `version`，如 `[{"name":"tool","version":"1.2.3"}]`。两者都须为非空字符串，首尾不含空白，不能含双引号或控制字符。名称不能以 `-` 开头，按区分大小写的方式比较，重名时报错。空数组或筛选后无匹配表示无需恢复。缺少所需字段、路径无效或返回结构错误时报告失败。
+
+### 安装命令 install
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `type` | `missing` | `missing` 只安装缺失的包。已有同名包即使版本不同也保留。`all` 跳过已有项查询，对采集到的全部项目执行命令。是否强制重装取决于命令参数 |
+| `version` | `last` | `last` 由命令选择最新版。`original` 指定采集到的版本，复查时要求版本相同，不自动改装最新版 |
+| `append` | `{}` | 追加参数规则。winst 把每个生成的值作为独立参数追加到 `args` 末尾，空集合不启动命令 |
+| `append.lastSuffix` | 空字符串 | 仅 `last` 使用，拼接名称和后缀，例如 `tool` 加 `@latest` |
+| `append.versionSeparator` | 无 | 仅 `original` 使用且须显式提供非空字符串，按名称、分隔符、原版本拼接，例如 `tool==1.2.3` |
+| `append.batch` | `false` | `false` 按项目逐次执行，`true` 把所有项目的参数追加到同一次调用中 |
+
+后缀和分隔符均按字面值处理，不展开占位符或环境变量，不能含双引号或控制字符。后缀和分隔符可以同时声明，`last` 与 `original` 各自只使用其中一项。名称和版本无法保留本地路径、Git 地址或私有源凭据。仅在目标环境能够从正确的源按名称安装这些包时使用。
+
+安装命令应直接调用按参数接收包名的程序。winst 按 Windows 程序的参数规则转义追加值。若交给命令解释器再次解析，包名里的特殊字符可能被当成脚本语法。
+
+下面的条目使用 `npm query` 查询顶层全局包。输出根节点已经是数组，成员包含 `name` 和 `version`。恢复时按名称跳过新版自带的包，为每个缺失的包追加 `@latest`。安装命令末尾的 `--` 表示后续参数都是包名。
+
+```json
+{
+  "id": "DemoNode",
+  "type": "portable",
+  "source": {
+    "kind": "direct",
+    "version": {"value": "1.2.3"},
+    "files": [{"url": "https://example.com/demo-node.zip"}]
+  },
+  "mainExe": "node.exe",
+  "restoreOnUpdate": {
+    "list": {
+      "exe": "node.exe",
+      "args": "\"{installDir}\\node_modules\\npm\\bin\\npm-cli.js\" query -g --prefix \"{installDir}\" \":root > *\""
+    },
+    "install": {
+      "type": "missing",
+      "version": "last",
+      "exe": "node.exe",
+      "args": "\"{installDir}\\node_modules\\npm\\bin\\npm-cli.js\" install -g --prefix \"{installDir}\" --",
+      "append": {"lastSuffix": "@latest", "versionSeparator": "@"}
+    }
+  }
+}
+```
+
+下面的条目从 `installed` 数组中选取带显式安装标记的项目，再读取各自的 `metadata.name` 和 `metadata.version`。示例假设压缩包根目录包含解释器和 pip 模块。`requested` 也可能标记随软件预装的包，`missing` 会保留新版已经提供的同名包。
+
+```json
+{
+  "id": "DemoPython",
+  "type": "portable",
+  "source": {
+    "kind": "direct",
+    "version": {"value": "1.2.3"},
+    "files": [{"url": "https://example.com/demo-python.zip"}]
+  },
+  "stripTopDir": false,
+  "postInstall": [{"exe": "python.exe", "args": "-I -m pip install --upgrade --force-reinstall pip"}],
+  "restoreOnUpdate": {
+    "list": {
+      "exe": "python.exe",
+      "args": "-I -m pip inspect --path \"{installDir}\\Lib\\site-packages\"",
+      "jsonPath": "installed",
+      "where": {"requested": true},
+      "itemPath": "metadata"
+    },
+    "install": {
+      "type": "missing",
+      "version": "original",
+      "exe": "python.exe",
+      "args": "-I -m pip install --upgrade",
+      "append": {"versionSeparator": "==", "batch": true}
+    }
+  },
+  "mainExe": "python.exe"
+}
+```
 
 ## 版本检测（`detect`）
 

@@ -17,5 +17,21 @@ function Write-WinstPlanCommandStage {
         $line += ('    最长等待 {0} 秒' -f $timeoutSec)
         $commandLines += $line
     }
+    $restore = Get-EntryValue -Entry $Plan -Key 'restoreOnUpdate'
+    if ($restore) {
+        $commandLines += ('更新或重装时恢复软件包（{0}）' -f (Format-WinstRestorePolicy -Install $restore.install))
+        foreach ($key in 'list', 'install') {
+            $command = Get-EntryValue -Entry $restore -Key $key
+            $expanded = Expand-WinstPlanCommand -Command $command -InstallDir $View.InstallDir -InstallRoot $View.InstallRoot
+            $label = if ($key -eq 'list') { '查询' } else { '安装' }
+            $line = ('  {0}：{1} {2}' -f $label, $expanded.Exe, $expanded.Arguments).TrimEnd()
+            if ($key -eq 'install') {
+                $append = $command.append
+                if ($command.version -eq 'original') { $line += (' <包名>{0}<原版本>' -f $append.versionSeparator) }
+                else { $line += (' <包名>' + $append.lastSuffix) }
+            }
+            $commandLines += $line
+        }
+    }
     Write-ResolvedStage -Marker '⑤' -Label '命令' -Lines $commandLines
 }
