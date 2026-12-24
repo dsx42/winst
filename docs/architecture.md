@@ -4,8 +4,8 @@
 
 | 目标 | 落地方式 |
 |---|---|
-| 单进程、零外部运行时 | Windows PowerShell 5.1 自带能力；下载与解压使用 winst 自己安装的引擎 |
-| 逻辑与数据分离 | 脚本不含软件定义，`manifest.json` 才是软件来源 |
+| 单实例运行 | 共用数据目录或 Temp 的业务实例互斥，下载、解压和安装可调用外部服务或子进程 |
+| 逻辑与数据分离 | 软件目录来自远程和本地清单。`install winst --from` 直接使用本地包，`New-WinstSelfPlan` 提供自身登记与快捷方式所需的信息 |
 | 绿色免安装 | 入口按绝对路径 `Import-Module`，不依赖 `PSModulePath` |
 | 启动快 | release 合并为单一模块，只需一次 `Import-Module` |
 | 边界清晰 | 依赖单向：`Core` 在最底层，`App` 在最上层 |
@@ -24,49 +24,30 @@
 
 ## 分层与依赖
 
-依赖严格单向，每个模块只能调用同层或更下层的模块，`Core` 零依赖：
-
-```
-  Winst.App          组合根：CLI 解析、命令分发、菜单编排、页面装配
-  ──────────────────────────────────────────────────────────────
-  Winst.Install      安装 / 更新 / 卸载 / 修复 / 自更新
-  Winst.Catalog      来源解析、计划生成、目录聚合与详情数据、源刷新
-  ──────────────────────────────────────────────────────────────
-  Winst.Engine       下载与解压引擎封装
-  Winst.Store        台账、缓存索引、清单文件、完整性
-  Winst.Browser      Edge 无头抓取与点击取址
-  Winst.Manifest     清单缓存、源列表、sidecar
-  Winst.System       注册表 / Appx / 环境变量 / 快捷方式
-  Winst.Ui           展示与输入原语（不读业务数据）
-  Winst.Net          HTTP 与响应缓存
-  Winst.Version      版本比较、识别、改写、占位符
-  ──────────────────────────────────────────────────────────────
-  Winst.Core         上下文、配置、路径安全、IO、JSON、状态、字段读取、纯格式化
-```
-
-具体依赖写在各 `.psd1` 头部注释中。刻意不使用 `RequiredModules`：它会让 `Import-Module` 去 `PSModulePath` 查找模块，破坏「解压到任意目录即可运行」。
-
-两条边界：
-
-- **`Ui` 不查业务数据**：只渲染传入内容；需要台账或软件源才能拼出的页面放在 `App` 或对应领域模块，避免 `Ui` 与 `Install` 形成依赖环。
-- **纯函数放 `Core`**：只做字符串、路径、字段解析或格式化的函数放最底层，避免上层为工具函数反向依赖。
+开发模块名统一使用 `Winst.` 前缀。`Core` 无仓库内依赖，`App` 负责组合各模块。入口按绝对路径导入模块，避免 `RequiredModules` 按名称搜索 `PSModulePath`。
 
 ## 模块职责
 
-| 模块 | 职责 |
-|---|---|
-| `Winst.Core` | 上下文与配置、路径解析与安全校验、原子文件 IO、文件摘要、JSON 缓存、YAML 文档读取、状态容器、条目字段读取与清单结构校验归一、参数转义、匹配规则、纯格式化 |
-| `Winst.Version` | 版本比较与规范化、`versionKind` / `versionBetween` / `versionRewrite`、版本占位符 |
-| `Winst.Net` | HTTP GET/HEAD、代理尝试、进程内响应缓存、HTML 锚点、外部校验文件抓取 |
-| `Winst.Ui` | 区块标题、菜单循环、确认与多选输入、列表分页、单行渲染、格式化文案 |
-| `Winst.System` | 注册表卸载项、Appx 包、环境变量与 PATH、快捷方式、运行进程 |
-| `Winst.Manifest` | 源列表、清单缓存、本地清单识别、sidecar 元数据 |
-| `Winst.Store` | 安装台账与读缓存、缓存索引、安装包与文件级状态、摘要与完整性、清单文件读写 |
-| `Winst.Browser` | 系统 Edge 无头抓页与 CDP 点击取址（`fetchWith: browser` / `source.click`） |
-| `Winst.Engine` | FluxDown 本机服务和独立 CLI 下载、7-Zip 解压、`stripTopDir` / `extractFiles`、包内结构派生版本 |
-| `Winst.Catalog` | 各来源解析器、解析计划、源刷新与解析锁、依赖闭包、聚合视图与详情数据 |
-| `Winst.Install` | 安装决策、payload 落地、系统项、版本检测、台账写入、卸载、修复、引擎与自身更新 |
-| `Winst.App` | 命令行解析与分发、菜单编排、页面装配、离线套装、退出码 |
+下表列出每个模块直接调用的仓库模块，与各 `.psd1` 中的依赖注释对应。
+
+| 模块 | 主要职责 | 直接依赖 |
+|---|---|---|
+| `Core` | 上下文与配置、路径安全、原子文件读写、摘要、JSON 与 YAML 读取、状态、清单字段校验和归一化、参数转义与进程输出捕获 | 无 |
+| `Version` | 版本识别、比较、改写与占位符展开 | Core |
+| `Net` | HTTP 请求、代理尝试、响应缓存、HTML 锚点解析、远程校验器与粘贴直链探测 | Core |
+| `Ui` | 菜单、输入、分页、文案和下载进度渲染 | Core |
+| `System` | 注册表卸载项、Appx 包、环境变量、PATH、快捷方式和运行进程 | Core、Version |
+| `Manifest` | 源列表、清单缓存、本地清单识别和元数据文件 | Core、Version |
+| `Browser` | Edge 无头抓页、通过 CDP 点击取址和读取页面摘要 | Core、Net |
+| `Store` | 安装台账、缓存索引、文件完整性与缓存复用判断、安装清单读写 | Core、Version、Net、System |
+| `Engine` | FluxDown 服务和独立 CLI 下载、任务恢复、解压与包内版本读取 | Core、Net、Store、Version |
+| `Catalog` | 来源解析、计划生成、源刷新与解析锁、依赖解析、聚合视图与详情数据 | Core、Net、Browser、Version、Manifest、Store |
+| `Install` | 安装决策、取包、文件与系统项、版本检测、台账写入、卸载、修复、引擎与自身更新 | Core、Ui、Version、Manifest、Store、System、Net、Engine、Catalog |
+| `App` | 命令行解析与分发、菜单编排、页面装配、离线套装和退出码 | Core、Ui、Version、Manifest、Store、Install、Catalog |
+
+`Ui` 只处理展示和输入。需要读取台账或软件源的页面由 `App` 或对应领域模块准备数据。下载时，`Install` 取得 `New-WinstDownloadProgress` 生成的回调，传给 `Engine`。桌面服务和 HTTP 引导下载上报可用的字节数，独立 CLI 通知回调刷新耗时。静默操作或输出重定向时跳过动态进度。
+
+启用 [`source.thenPasteUrl`](manifest.md#下载时手动粘贴直链) 时，`Catalog` 解析列表页，主包计划中保存中转页地址。需要新直链时，`Install` 在交互模式下通过默认浏览器打开中转页并读取终端输入，交给 `Net` 的 `Test-WinstPastedUrl` 检查，再由 `Engine` 下载。winst 的解析锁、缓存索引和任务记录都不保存该直链明文。
 
 FluxDown 管理 API 的路由和错误响应由 `Winst.Engine` 的 `Invoke-WinstFluxApi` 维护，任务编辑的 RPC 握手与兼容版本范围由 `Set-WinstFluxTaskRequest` 维护。默认回环地址及配置优先级由 `Winst.Core` 的 `Get-WinstFluxSettings` 维护，默认值见[数据文件](data-files.md#configjson)。
 
@@ -87,7 +68,7 @@ Modules\Winst.Store\
 `.psm1` 通过共用的 `Modules/Import-WinstFunctionFiles.ps1` 依次点源 `Private\` 与 `Public\` 下的文件（按路径排序），再用 AST 从 `Public\` 收集函数名并 `Export-ModuleMember`。`build.ps1` 按相同顺序合并成 release 的 `Winst.psm1`，导出名单在构建期算好，同名函数会使构建失败。
 
 - 新增函数文件无需修改加载器、入口或构建脚本；文件名与函数名按约定一致。
-- 函数文件只定义函数；WinstState.Type.ps1 在加载期声明共享状态与有界输出捕获类型，是明确例外；跨模块使用的辅助函数必须放 `Public\`，否则其它模块无法调用。
+- 函数文件只定义函数。`WinstState.Type.ps1` 在加载时用 `Add-Type` 声明 `Winst.State` 和 `Winst.AtomicFile`，用于共享状态、有界输出捕获和原子替换。跨模块调用的函数必须放在 `Public\`。
 - 被依赖函数通常到调用时才需要存在，因此按目录名排序加载不影响正确性。
 
 ## 跨模块状态与缓存一致性
@@ -97,22 +78,28 @@ PowerShell 的各模块有独立 `$script:` 作用域。`Winst.Core` 用 `Add-Ty
 - `Initialize-WinstState` 必须在业务代码前执行，集中声明 CLI 选项、HTTP/JSON/目录聚合缓存、系统快照、引擎路径缓存和菜单标志；重复执行只补空项，不清空已有缓存。
 - 状态只保存进程内数据，跨进程数据必须落盘（见 [data-files.md](data-files.md)）。
 - `Set-WinstState` 返回存入值，调用方必须用 `$null =` 接住，避免污染函数输出流。
-- `Write-FileAtomic` 写文件即失效对应 JSON 缓存；写源列表与 sidecar 即失效目录聚合缓存。台账和缓存索引各有独立的读写约定，见各自函数的文档。
-- 缓存失效按实际依赖划定：写台账使注册表、Appx、环境与引擎路径失效，本地清单列表单独缓存。检查运行中的软件时实时枚举进程。
-- 读缓存返回的副本只复制到条目层，嵌套结构按只读处理；修改时整条替换。详细格式和写入规则见 data-files.md。
+- `Write-FileAtomic` 在提交成功后清除对应的 JSON 缓存。写入源列表、清单元数据或缓存索引后，`Reset-WinstCatalogCache` 清除软件汇总、搜索目录和依赖索引。`Get-LocalManifestFiles` 单独缓存当前包目录对应的本地清单文件列表，增删文件后可重启 winst 重新枚举。
+- 写入台账后根据文件戳刷新或移除台账读缓存，并清除注册表、Appx、环境变量与引擎路径缓存。检查运行中的软件时实时枚举进程。
+- 台账和缓存索引默认复制到条目层，嵌套字典与数组按只读处理。`Read-WinstState -ForEntryReplacement` 还会共享条目本身，修改时须整条替换。详见[数据文件](data-files.md#条目级写入与读缓存)。
 
 安装流程可能嵌套安装或更新引擎、winst 自身。台账通过 `Save-WinstInstalledAppEntry` 重读最新文件后只覆盖目标条目，缓存索引通过 `Save-WinstCacheIndex -Update` 在共享文件锁内重读并修改本次条目，避免旧快照抹掉嵌套流程或其它机器写入的记录。
 
-winst 自更新在 Temp 的 `.winst-stage` 准备 release 树，检查必需文件和模块布局。标准发布包定点校验脚本，开发树和多模块包递归校验脚本。随后将旧目录的 `lists\` 与根目录 `*.list` 放入交付树。绿色软件、引擎和自更新共用批量落位及恢复标记。`clean` 在整理保留项前检查进程工作目录和 PowerShell 当前文件系统位置。任一位于安装目标的子目录即停止，位于安装根时保留根目录并替换内容，均在目标外时整树替换。存在标记时暂存供用户找回保留内容。更新后的代码在下次启动生效，当前进程继续使用已加载模块。
+## 文件暂存与自身更新
+
+绿色软件、引擎和 winst 自身共用 Temp 下的 `.winst-stage`。`Move-WinstStagedInstall` 负责合并保留项、替换旧目录和管理恢复标记。清理模式下若当前工作目录位于安装目标的子目录，流程会在替换前停止。失败后仍有恢复标记时，暂存内容会保留供用户找回。详见[主包与配套文件落位](install-flows.md#2-主包与配套文件落位)。
+
+`Install-WinstSelf` 处理 `--from` 和自动安装、更新。它在暂存目录校验运行树，保留原目录的 `lists\` 与根目录 `*.list`。显式执行 `winst update winst` 则走普通安装流程，按软件源的保留规则处理。当前进程继续使用已加载模块，更新后的代码在下次启动生效。详见[自身安装与更新](install-flows.md#winst-自身的安装与更新)。
 
 ## 入口
 
-`winst.ps1` 负责：
+仓库和发布包的 `winst.cmd` 无参数时另开窗口启动菜单并立即返回，带参数时等待 `powershell.exe` 结束并转发退出码。`bundle pack` 单独生成套装启动器，直接调用同目录的 `winst.ps1`。
+
+`winst.ps1` 按以下顺序启动应用。
 
 1. 设置 `Set-StrictMode -Version 2`、`$ErrorActionPreference = 'Stop'` 与静默进度。
-2. 记录脚本根目录，尝试启用 TLS 1.2，调整进程的 PSModulePath，按绝对路径导入本地模块并初始化状态。WINST_DEV=1 时强制重新导入。
-3. 解析 CLI 参数并判断提权。有效的帮助或版本调用以及 WINST_NO_ELEVATE=1 免提权，提权失败退出 1。
-4. Invoke-WinstApplication 记录脚本位置，按同一解析结果申请实例锁，分发命令或进入菜单，结束时释放锁句柄。
+2. 记录脚本根目录，尝试启用 TLS 1.2，并将 Windows PowerShell 的系统模块目录移到进程 `PSModulePath` 首位。按绝对路径导入本地模块并初始化状态。`WINST_DEV=1` 时强制重新导入。
+3. 解析 CLI 参数并判断提权。帮助、版本查询或 `WINST_NO_ELEVATE=1` 跳过提权。需要提权时，菜单交给新窗口后原进程退出，带命令时原进程等待并转发退出码。提权失败退出 `1`。
+4. `Invoke-WinstApplication` 记录脚本位置。除帮助、版本查询或 `WINST_NO_LOCK=1` 外，依次申请数据目录和 Temp 的[实例锁](cli.md#单进程限制)。命令或菜单结束后释放锁句柄。
 5. 将结果映射为进程退出码；未捕获异常写 stderr 并退出 1。
 
 入口刻意不使用 `param()` / `CmdletBinding()`，长开关一律从 `$args` 读取；同时拒绝点源加载，应使用 `-File` 运行。
@@ -122,8 +109,8 @@ winst 自更新在 Temp 的 `.winst-stage` 准备 release 树，检查必需文�
 - **依赖单向**：下层模块不得调用上层模块。
 - **展示分层**：渲染与输入原语在 `Winst.Ui`；`Winst.App` 负责命令与流程编排。
 - **不做静默兜底**：来源解析、校验或必需字段失败时明确报错，不猜地址或版本。
-- **失败隔离**：批量操作逐项 `try/catch`，单项失败不中断其余。
-- **路径安全**：清单提供的 id、文件名和相对路径先校验再拼接；winst 整目录清理缓存、套件旧目录和临时目录。删除前检查目标及祖先路径的重解析点、受保护目录和调用方指定的目录边界。
+- 批量安装、更新和卸载逐项处理并汇总结果。选中的依赖执行失败时，跳过依赖它的本体，继续处理其他目标。
+- 清单提供的 id、文件名和相对路径先校验再拼接。整目录删除前检查目标及祖先路径的重解析点、受保护目录和调用方指定的目录边界。缓存清理范围取决于[是否指定 id](cli.md#clean)。
 - **文件格式**：`.ps1` / `.psm1` / `.psd1` 为 UTF-8 with BOM（`install.ps1` 例外，见下），`build.cmd` / `winst.cmd` 为 GBK，统一 CRLF；`build.ps1` 校验脚本编码与换行，不检查 cmd 编码。
 - **`install.ps1` 例外**：经 `irm | iex` 执行，必须 UTF-8 **无** BOM 且不写 `#Requires`（前导 U+FEFF 会被 `iex` 当成命令名的一部分而报错）；`build.ps1` 校验这两点。
 - **文档与注释**：使用中文，只描述当前实现。

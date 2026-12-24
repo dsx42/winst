@@ -4,55 +4,62 @@
 
 目标运行时为 Windows PowerShell 5.1。开发树从 `Modules/Winst.*` 导入，release 从合并的 `Modules/Winst` 导入；无需安装模块或配置 PSModulePath。模块职责和约束见 [架构](architecture.md) 与仓库 [AGENTS.md](../AGENTS.md)。
 
+在仓库根目录新开一个 Windows PowerShell 窗口。以下设置只影响当前会话及其子进程，验证结束后关闭该窗口。
+
 ```powershell
-$env:WINST_HOME = Join-Path $env:TEMP 'winst-dev/home'
-$env:WINST_INSTALL_ROOT = Join-Path $env:TEMP 'winst-dev/root'
-$env:WINST_PKG_DIR = Join-Path $env:TEMP 'winst-dev/pkg'
+$lab = Join-Path $env:TEMP ('winst-dev-' + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $lab
+$env:TEMP = $env:TMP = $lab
+$env:WINST_HOME = Join-Path $lab 'home'
+$env:WINST_INSTALL_ROOT = Join-Path $lab 'root'
+$env:WINST_PKG_DIR = Join-Path $lab 'pkg'
 $env:WINST_NO_ELEVATE = '1'
 powershell -NoProfile -ExecutionPolicy Bypass -File .\winst.ps1 -v
 powershell -NoProfile -ExecutionPolicy Bypass -File .\winst.ps1 config list --offline
 ```
 
-实验目录应为本次独立目录；并行运行时还须分别将 `TEMP` / `TMP` 设置到各自的独立目录，共用数据目录或 Temp 都会被入口锁拦截。安装、更新、卸载和修复会修改台账及系统项，不能直接用真实用户数据验证删除分支。网络请求可通过 `--offline` 禁止，预览边界见 [CLI](cli.md#预览边界)。
+并行验证时在每个窗口分别执行上述命令。共用数据目录或 Temp 会触发[实例锁](cli.md#单进程限制)。`WINST_HOME` 不会覆盖脚本旁已有的 `lists\`，测试清单编辑时还应隔离脚本目录。安装、更新、卸载和修复可能改动系统项，涉及注册表、环境变量、快捷方式或外部安装器的实验请用桩或隔离系统。`--offline` 限制 winst 的联网取源与下载，预览时的读写范围见 [CLI](cli.md#预览边界)。
 
-根目录 `manifest.json` 是不跟踪的本地测试副本；正式软件源由独立的 `dsx42/winst-manifest` 仓库维护。构建会把本地副本复制到 `dist/winst`，但不放进 zip。不要把本地测试改动作为正式源发布。
+根目录 `manifest.json` 是不跟踪的本地测试副本；正式软件源由独立的 `dsx42/winst-manifest` 仓库维护。仓库中有该文件时，构建检查 UTF-8 编码和 JSON 语法，并将其复制到 `dist/winst`，发布 zip 中不包含该文件。字段与来源规则须另用清单解析器验证。不要把本地测试改动作为正式源发布。
 
 ## 调试与模块扩展
 
 - `WINST_DEV=1` 强制重新导入开发模块；`--verbose` 输出诊断。
 - 导入单个模块时用清单绝对路径并加 `-DisableNameChecking`；跨模块依赖由调用环境导入，详见各 psd1 注释，不使用 RequiredModules。
-- 新模块目录与 psd1/psm1 同名，包含 Public；psm1 点源 Modules/Import-WinstFunctionFiles.ps1。
-- 新函数放 Public 或 Private，加载器自动发现；跨模块调用只用 Public。只定义函数的约束有 `WinstState.Type.ps1` 加载 .NET 状态/捕获类型这一明确例外。
-- 新状态项在 Initialize-WinstState 声明；写入遵循 [数据文件](data-files.md) 的条目级提交与缓存失效契约。
+- 新模块目录包含同名 `.psd1`、`.psm1` 和非空的 `Public\`。模块脚本点源 `Modules/Import-WinstFunctionFiles.ps1`。
+- 加载器自动发现 `Public` 和 `Private` 下的函数文件。跨模块使用的函数放 `Public`。除 `WinstState.Type.ps1` 在加载期声明共享状态、输出捕获与原子文件操作所需的 .NET 类型外，函数文件只定义函数。
+- 新状态项在 `Initialize-WinstState` 声明。台账和索引按条目提交，写入后更新相关缓存，详见[数据文件](data-files.md#条目级写入与读缓存)。
 - 新清单字段或枚举必须同步 [清单规范](manifest.md)，示例要能通过真实读取和解析函数。
 
 ### 环境变量
 
 | 变量 | 作用 |
 |---|---|
-| WINST_HOME | 配置及安装清单数据根目录 |
-| WINST_INSTALL_ROOT | 软件安装根及 state.json 所在位置 |
-| WINST_PKG_DIR | 包缓存、软件源列表和解析数据位置 |
-| WINST_DEV | 为1时强制重新导入模块 |
-| WINST_NO_ELEVATE | 为1时不自动提权，适用于隔离验证或排障 |
-| WINST_NO_LOCK | 为1时跳过数据目录锁和 Temp 锁；仅排障用，不支持并发安装或修改数据 |
-| CI | 为1时构建不等待回车 |
+| `WINST_HOME` | 数据目录，存放配置、实例锁和默认的 `lists\`、`apps\` |
+| `WINST_INSTALL_ROOT` | 软件安装根目录及 `state.json` 所在位置 |
+| `WINST_PKG_DIR` | 包缓存、软件源列表和解析数据位置，优先于脚本旁的 `apps\` |
+| `FLUXDOWN_URL`、`FLUXDOWN_TOKEN` | 分别覆盖 FluxDown 本机服务地址和 Token，取值顺序见[配置说明](data-files.md#configjson) |
+| `WINST_DEV` | 设为 `1` 时强制重新导入模块 |
+| `WINST_NO_ELEVATE` | 设为 `1` 时入口跳过自动提权。一行安装脚本启动子进程前会移除该变量 |
+| `WINST_NO_LOCK` | 设为 `1` 时跳过数据目录锁和 Temp 锁，仅用于排障。并发写入仍可能覆盖数据 |
+| `CI` | 设为 `1` 时构建成功后不等待回车 |
 
 ## 文件格式
 
 | 文件 | 编码与换行 |
 |---|---|
-| ps1/psm1/psd1 | UTF-8 BOM + CRLF |
-| install.ps1 | UTF-8无BOM + CRLF；不写 #Requires |
-| build.cmd、winst.cmd | GBK + CRLF |
-| Markdown、测试清单 | UTF-8无BOM |
-| winst写出的JSON和list | UTF-8无BOM |
+| `.ps1`、`.psm1`、`.psd1` | UTF-8 BOM + CRLF |
+| `install.ps1` | UTF-8 无 BOM + CRLF，不写 `#Requires` |
+| 仓库中的 `build.cmd`、`winst.cmd` | GBK + CRLF |
+| Markdown | UTF-8 无 BOM，保留原文件的换行格式 |
+| 本地测试清单 `manifest.json` | UTF-8，读取时兼容 BOM |
+| winst 写出的 JSON 和 `.list` | UTF-8 无 BOM，使用 `Write-FileAtomic` |
 
-构建检查 Modules 下脚本、winst.ps1、build.ps1 的 BOM/CRLF，并单独检查 install.ps1；批处理 GBK 需要编辑器和人工保证。非法 UTF-8 字节也会使构建失败；存在但无法解析的本地测试 manifest.json 会阻止构建。构建不修复源文件格式。显式写脚本使用 UTF8Encoding(true)，写数据使用 UTF8Encoding(false)。
+`build.ps1` 检查 `Modules\` 下的脚本、`winst.ps1` 和构建脚本自身的 UTF-8 编码、BOM 和换行。存在 `install.ps1` 时按上表单独检查。构建不会修复源文件格式，也不检查批处理文件的编码。写入 PowerShell 源文件时，先将换行统一为 CRLF，再用 `[IO.File]::WriteAllText` 和 `New-Object System.Text.UTF8Encoding($true)` 显式写入 BOM。引导脚本使用 `$false`。
 
 ## 验证
 
-在 Windows PowerShell 5.1 中执行模块语法检查，再执行上面的隔离入口：
+验证前先核对受影响的直接调用、动态分派和构建引用，清理失效的实现、参数与分支。在 Windows PowerShell 5.1 中执行模块语法检查，再运行上面的隔离入口。
 
 ```powershell
 Get-ChildItem Modules -Recurse -File |
@@ -73,7 +80,7 @@ Get-ChildItem Modules -Recurse -Filter *.ps1 | Select-String -AllMatches -Patter
     ForEach-Object { foreach ($match in $_.Matches) { $match.Groups[1].Value } } | Sort-Object -Unique
 ```
 
-针对实际改动验证成功、失败、取消和退出码。持久化字段要验证保存后重启读取；缓存要覆盖冷/热及写入失败；路径安全用自建临时目录和链接；环境变量、凭据、安装器用桩或隔离系统，不能改真实设置。
+针对实际改动验证成功、失败、取消和退出码。持久化字段要验证保存后重启读取，缓存要覆盖冷缓存、热缓存及写入失败。路径安全测试使用自建临时目录和链接。
 
 跨模块调用要在开发树和合并后的发布树中分别验证。合并后所有函数共享模块作用域，可能掩盖开发树的导出问题。
 
@@ -92,16 +99,18 @@ cmd /c build.cmd
 
 - `dist/winst/`：可直接运行的发布树。
 - `dist/winst.zip`：运行时入口 `winst.ps1`、`winst.cmd`，项目许可证 `LICENSE` 和合并后的 `Modules/Winst/` 模块。
-- `dist/winst.zip.sha512`：sha512sums格式的摘要侧车。
+- `dist/winst.zip.sha512` 保存 `sha512sums` 格式的校验值。
 
 构建开始会清空 dist；失败时不能将其中未完成的内容作为发布包。构建冒烟验证装配，不代替安装/卸载或具体缺陷回归。
 
 ## 发布
 
-1. 修改唯一产品版本来源：Core/Public/WinstConstants.ps1 的 Get-WinstProductVersion。
+1. 在 `Modules/Winst.Core/Public/WinstConstants.ps1` 的 `Get-WinstProductVersion` 中设置产品版本号。
 2. 完成验证和构建，tag 使用 `v<产品版本>`。
 3. 上传同次生成的 winst.zip 与 winst.zip.sha512，资产名不带版本。
 
 正式清单的 `_manifestVersion` 独立于产品版本，仅在软件源仓库修改清单时维护。
 
-`install.ps1` 通过 `irm | iex` 下载并解压 release，再调用 `winst install winst --from <解压目录>`。安装逻辑集中在 Install-WinstSelf；主入口负责提权，引导层负责等待、退出码、临时目录清理和恢复调用者偏好，在 `ProcessStartInfo.Arguments` 中为入口和解压目录路径分别加双引号，不使用 `param()`、`exit`、`$PSScriptRoot` 或本地模块依赖。
+`irm | iex` 执行的 `install.ps1` 独立下载最新发布包 `winst.zip`。它在交互控制台按响应长度显示进度，检查文件非空，并在服务器提供长度时核对收到的字节数。此步骤不下载或校验 `winst.zip.sha512`。
+
+引导脚本用 `Expand-Archive` 解压并检查 `winst.ps1`，再通过 `powershell.exe -File` 执行 `install winst --from <解压目录>`。主入口处理提权，`Install-WinstSelf` 负责安装。引导脚本等待子进程结束并检查退出码，失败时抛出异常，最后尝试清理临时目录并恢复调用者的错误和进度偏好。脚本不使用 `param()`、`exit`、`$PSScriptRoot` 或本地模块依赖。
