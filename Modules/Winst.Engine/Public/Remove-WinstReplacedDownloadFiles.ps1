@@ -5,7 +5,7 @@ function Remove-WinstReplacedDownloadFiles {
     .SYNOPSIS
         在条目锁内清理未绑定的空工作目录及已被正式包取代的下载文件，返回是否清除了残留。
     #>
-    param([string]$DestDir, [hashtable]$Config, [string[]]$FileNames, [switch]$DuplicatesOnly)
+    param([string]$DestDir, [hashtable]$Config, [string[]]$FileNames, [switch]$DuplicatesOnly, [switch]$Offline)
 
     if (-not (Test-Path -LiteralPath $DestDir -PathType Container)) { return $false }
     Assert-WinstSafeWritePath -Path $DestDir -Directory
@@ -25,8 +25,7 @@ function Remove-WinstReplacedDownloadFiles {
     }
 
     $tasks = @()
-    $options = Get-WinstState -Name WinstOptions
-    if ($dirs.Count -and -not ($options -and $options.Offline)) {
+    if ($dirs.Count -and -not $Offline) {
         try {
             $service = Get-WinstFluxService -Config $Config
             $tasks = @(Invoke-WinstFluxApi $service GET 'tasks' -Reconnect)

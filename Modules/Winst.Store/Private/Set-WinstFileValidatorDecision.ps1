@@ -13,6 +13,11 @@ function Set-WinstFileValidatorDecision {
     param($Plan, [hashtable]$Context, $Meta, $Refresh, [string]$Name, [string]$Target, $Criteria,
         [bool]$HasLastChecked, [int]$AgeHours, [switch]$ChecksumVerified)
 
+    if (Get-EntryBool $Plan['Decl'] 'thenPasteUrl') {
+        $Plan['NeedDownload'] = $true
+        $Plan['Reason'] = '中转页无法提供所需的远端文件信息，将重新取包'
+        return
+    }
     $compareText = [string]$Plan['Compare']
 
     # auto / check / ttl（到期）：发一次 HEAD 取校验器，与索引记账比对

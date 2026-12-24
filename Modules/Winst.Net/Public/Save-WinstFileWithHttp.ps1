@@ -5,7 +5,7 @@ function Save-WinstFileWithHttp {
     .SYNOPSIS
         下载引擎首次引导时，经指定连接将文件直接下载到本次暂存位置。
     #>
-    param([uri]$Uri, [string]$OutFile, [hashtable]$Headers, [string]$ProxyUrl)
+    param([uri]$Uri, [string]$OutFile, [hashtable]$Headers, [string]$ProxyUrl, [scriptblock]$OnProgress)
 
     $response = $null
     $file = $null
@@ -32,14 +32,27 @@ function Save-WinstFileWithHttp {
         $kind = 'Disk'
         $file = [IO.File]::Open($OutFile, 'Create', 'Write', 'None')
         $buffer = New-Object byte[] 65536
+        $total = $null
+        if ($response.ContentLength -gt 0) { $total = $response.ContentLength }
+        if ($OnProgress) {
+            try { $null = & $OnProgress $received $total $null } catch { $OnProgress = $null }
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+        }
         while ($true) {
             $kind = 'Other'
             if ($received -gt 0) { $kind = 'Interrupted' }
             $count = $stream.Read($buffer, 0, $buffer.Length)
+            if ($count -gt 0) {
+                $kind = 'Disk'
+                $file.Write($buffer, 0, $count)
+                $received += $count
+            }
+            # 每次写入都累计，只在刷新或流结束时跨模块调用。
+            if ($OnProgress -and ($count -eq 0 -or $clock.ElapsedMilliseconds -ge 500)) {
+                try { $null = & $OnProgress $received $total $null } catch { $OnProgress = $null }
+                $clock.Restart()
+            }
             if ($count -eq 0) { break }
-            $kind = 'Disk'
-            $file.Write($buffer, 0, $count)
-            $received += $count
         }
         if ($response.ContentLength -ge 0 -and $received -ne $response.ContentLength) {
             throw ('响应提前结束，收到 {0} 字节，预期 {1} 字节' -f $received, $response.ContentLength)

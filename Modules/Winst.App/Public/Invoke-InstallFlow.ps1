@@ -132,8 +132,13 @@ function Invoke-InstallFlow {
 
         Write-Host ''
         $summaryParts = @()
-        if ($okCount -gt 0) { $summaryParts += ('已安装 {0}' -f $okCount) }
-        if ($downloadOkCount -gt 0) { $summaryParts += ('已下载软件包 {0}' -f $downloadOkCount) }
+        $options = Get-WinstState -Name WinstOptions
+        if ($options -and $options.DryRun) {
+            $summaryParts += ('预览通过 {0}' -f ($okCount + $downloadOkCount))
+        } else {
+            if ($okCount -gt 0) { $summaryParts += ('已安装 {0}' -f $okCount) }
+            if ($downloadOkCount -gt 0) { $summaryParts += ('已下载软件包 {0}' -f $downloadOkCount) }
+        }
         $summaryParts += @(('跳过 {0}' -f $skipCount), ('取消 {0}' -f $cancelCount), ('失败 {0}' -f $failCount))
         Write-Host ('  汇总: {0}' -f ($summaryParts -join ' / ')) -ForegroundColor $(if ($failCount -gt 0) { 'Yellow' } else { 'Gray' })
         foreach ($note in @($failureNotes)) {

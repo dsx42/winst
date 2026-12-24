@@ -49,7 +49,6 @@ function Resolve-WinstArchivePath {
         if (-not $one -or $one -eq '.') { continue }
         $segments += $one
     }
-    if ($segments.Count -eq 0) { $result.Error = ('{0}为空：{1}' -f $Label, $pattern); return $result }
 
     $current = $Root
     try {

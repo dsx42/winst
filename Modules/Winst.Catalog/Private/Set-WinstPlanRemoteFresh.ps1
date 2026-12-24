@@ -27,14 +27,14 @@ function Set-WinstPlanRemoteFresh {
     $entry = $null
     if ($indexRead.Index.Contains($Id)) { $entry = $indexRead.Index[$Id] }
     $meta = Get-WinstFileMeta -Entry $entry -FileName $name
-    $sameOrigin = $meta.ManifestOrigin -and $meta.ManifestOrigin -ceq (Get-EntryString -Entry $Plan -Key 'manifestOrigin')
+    $paste = Get-EntryBool -Entry $file -Key 'thenPasteUrl'
+    $sameOrigin = $meta.ManifestOrigin -and $meta.ManifestOrigin -ceq (Get-EntryString -Entry $Plan -Key 'manifestOrigin') -and $meta.ThenPasteUrl -eq $paste
     $recordedHash = Get-WinstRecordedHash -Entry $entry -FileName $name
     $compareInfo = Get-WinstFileCompareCriteria -Text (Get-EntryString -Entry $file -Key 'compare')
     $criteria = @($compareInfo.Criteria)
     $compared = 0
     $changed = $false
     $checksumUnavailable = $false
-    $headers = Get-WinstPageDownloadHeaders -Context $Context -Plan $Plan -SourceName $Plan.manifestOrigin -Id $id -Index 0 -Url $url
     $hasDeclaredChecksum = [bool]((Get-EntryString -Entry $file -Key 'hash').Trim() -or
         (Get-EntryString -Entry $file -Key 'hashFile').Trim())
 
@@ -60,7 +60,9 @@ function Set-WinstPlanRemoteFresh {
     # hashFile 默认复用匹配声明指纹的期望摘要，显式 checksum 才强制重新请求。
     $httpCriteria = @($criteria | Where-Object { $_ -ne 'checksum' })
     $evaluateHttp = -not $compareInfo.IsDefault -or -not $hasDeclaredChecksum
-    if ($evaluateHttp -and $httpCriteria.Count -gt 0 -and $sameOrigin) {
+    $needsHttp = $evaluateHttp -and $httpCriteria.Count -gt 0
+    if ($needsHttp -and $sameOrigin -and -not $paste) {
+        $headers = Get-WinstPageDownloadHeaders -Context $Context -Plan $Plan -SourceName $Plan.manifestOrigin -Id $id -Index 0 -Url $url
         $validators = Get-WinstRemoteValidators -Context $Context -Uri $url -Headers $headers
         if ($validators.Ok) {
             if ($null -ne $validators.Size) { $file['size'] = $validators.Size }
@@ -77,7 +79,7 @@ function Set-WinstPlanRemoteFresh {
     }
     if ($changed) {
         $Plan['remoteFresh'] = 'changed'
-    } elseif ($compared -gt 0 -and -not $checksumUnavailable) {
+    } elseif ($compared -gt 0 -and -not $checksumUnavailable -and -not ($paste -and $needsHttp)) {
         if (-not $recordedHash) { $recordedHash = Get-WinstPackageFileHash -Path $target }
         if ($recordedHash) {
             $Plan['remoteFreshHash'] = $recordedHash

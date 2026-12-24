@@ -3,9 +3,9 @@
 function Get-WinstPageLinkUrl {
     <#
     .SYNOPSIS
-        link 取址：抓下载页 → 按 link 规则匹配锚点（必要时跟随 iframe）→ 可选 thenClick / thenLink 两跳。
+        link 取址：抓下载页 → 按 link 规则匹配锚点（必要时跟随 iframe）→ 按需继续取址或保留中转页。
     .OUTPUTS
-        @{ Ok; Error; Url; Html; PageHash }
+        @{ Ok; Error; Url; Html; PageHash; SourceFileName }
     #>
     param($Context, $Source, [string]$PageUrl, $LinkSpec, $ThenClickSpec, $ThenLinkSpec, $FileRule, $Result, $HrefRule, [Collections.ArrayList]$Sessions)
 
@@ -49,7 +49,18 @@ function Get-WinstPageLinkUrl {
     }
     $absoluteUrls = @(Get-DistinctValues -Values $absoluteUrls)
 
-    if ($FileRule) {
+    $sourceFileName = ''
+    if ($Source['thenPasteUrl']) {
+        $absoluteUrls = @(foreach ($candidate in $absoluteUrls) {
+            $name = Get-WinstTransitFileName -Url $candidate -FileRule $FileRule
+            if (-not $name) { continue }
+            if (-not $sourceFileName) { $sourceFileName = $name }
+            $candidate
+        })
+        if (-not $sourceFileName) {
+            return @{ Ok = $false; Error = '无法从中转页地址唯一确定安全的源文件名，请检查 source.link 和 files[0].file' }
+        }
+    } elseif ($FileRule) {
         $absoluteUrls = @(Select-WinstUrlByFileRule -Urls $absoluteUrls -FileRule $FileRule)
         if ($absoluteUrls.Count -eq 0) {
             return @{ Ok = $false; Error = ('下载页 {1} 上的链接都不符合「{0}」' -f $FileRule.Source, $PageUrl); Url = ''; Html = $html; PageHash = '' }
@@ -89,5 +100,5 @@ function Get-WinstPageLinkUrl {
 
     try { Assert-WinstHttpUrl -Url $downloadUrl }
     catch { return @{ Ok = $false; Error = $_.Exception.Message; Url = ''; Html = $html; PageHash = '' } }
-    return @{ Ok = $true; Session = $session; Error = ''; Url = $downloadUrl; Html = $html; PageHash = $pageHash }
+    return @{ Ok = $true; Session = $session; Error = ''; Url = $downloadUrl; Html = $html; PageHash = $pageHash; SourceFileName = $sourceFileName }
 }

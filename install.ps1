@@ -32,7 +32,73 @@ try {
 
     # ---------------------------------------------------------------- 1. 下载
     Write-Host '  正在下载 winst.zip（大小未知）｜HTTP 引导下载' -ForegroundColor Gray
-    $null = Invoke-WebRequest -Uri $winstInstallArchiveUrl -OutFile $winstInstallZip -UseBasicParsing
+    # 独立脚本在模块加载前运行。将流和进度变量留在子作用域内。
+    & {
+        $request = [Net.WebRequest]::Create($winstInstallArchiveUrl)
+        $request.UserAgent = 'winst'
+        $response = $request.GetResponse()
+        $file = $null
+        $columns = 0
+        try {
+            $stream = $response.GetResponseStream()
+            $total = $response.ContentLength
+            $received = 0L
+            $file = [IO.File]::Open($winstInstallZip, 'CreateNew', 'Write', 'None')
+            $buffer = New-Object byte[] 65536
+            $show = $false
+            try { $show = $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected } catch { }
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $last = 0L
+            $baseline = 0L
+            $duration = { '{0:00}:{1:00}' -f [Math]::Floor($args[0] / 60), ([Math]::Floor($args[0]) % 60) }
+            while (($count = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $file.Write($buffer, 0, $count)
+                $received += $count
+                if (-not $show -or $clock.ElapsedMilliseconds - $last -lt 500) { continue }
+                try {
+                    $now = $clock.ElapsedMilliseconds
+                    $rate = ($received - $baseline) * 1000.0 / ($now - $last)
+                    $last = $now
+                    $baseline = $received
+                    $speed = '  {0:F1} KiB/s' -f ($rate / 1KB)
+                    if ($total -gt 0 -and $received -le $total) {
+                        $ratio = $received / [double]$total
+                        $filled = [Math]::Floor(20 * $ratio)
+                        $bar = '[' + ('#' * $filled) + ('-' * (20 - $filled)) + '] '
+                        $percent = '{0:F1}%' -f ([Math]::Floor(1000 * $ratio) / 10)
+                        $amount = '{0}  {1:F2} / {2:F2} MiB' -f $percent, ($received / 1MB), ($total / 1MB)
+                        $eta = ''
+                        if ($received -lt $total) { $eta = '  剩余 ' + (& $duration ([Math]::Ceiling(($total - $received) / $rate))) }
+                        $lines = @(($bar + $amount + $speed + $eta), ($bar + $amount + $speed), ($bar + $amount), $amount, $percent)
+                    } else {
+                        $amount = '已下载 {0:F2} MiB' -f ($received / 1MB)
+                        $used = '  已用 ' + (& $duration ($now / 1000.0))
+                        $lines = @(($amount + $speed + $used), ($amount + $used), $amount)
+                    }
+                    $room = [Console]::WindowWidth - 1
+                    foreach ($line in $lines) {
+                        $width = ($line -replace '[\u4e00-\u9fff]', '  ').Length
+                        if ($width -gt $room) { continue }
+                        $pad = [Math]::Max(0, [Math]::Min($columns, $room) - $width)
+                        [Console]::Write("`r" + $line + (' ' * $pad))
+                        $columns = $width
+                        break
+                    }
+                } catch { $show = $false }
+            }
+            if ($total -ge 0 -and $received -ne $total) {
+                throw ('响应提前结束，收到 {0} 字节，预期 {1} 字节' -f $received, $total)
+            }
+        } finally {
+            if ($columns) {
+                try {
+                    $columns = [Math]::Min($columns, [Console]::WindowWidth - 1)
+                    [Console]::Write("`r" + (' ' * [Math]::Max(0, $columns)) + "`r")
+                } catch { }
+            }
+            try { if ($file) { $file.Dispose() } } finally { $response.Close() }
+        }
+    }
 
     $winstInstallSize = (Get-Item -LiteralPath $winstInstallZip -ErrorAction Stop).Length
     if ($winstInstallSize -le 0) {

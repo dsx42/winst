@@ -13,6 +13,10 @@ function Get-WinstRowSourceText {
         if (-not $version) { $version = '未知' }
         $mark = ''
         if (-not $entry['Ok']) { $mark = '·不可用' }
+        elseif ($entry['Plan']) {
+            $files = @(Get-EntryArray (Get-EntryValue $entry['Plan'] 'download') 'files')
+            if ($files.Count -and (Get-EntryBool $files[0] 'thenPasteUrl')) { $mark = '·下载时需粘贴直链' }
+        }
         $parts += ('{0} ({1}){2}' -f [string]$entry['Source'], $version, $mark)
     }
     return ($parts -join '、')

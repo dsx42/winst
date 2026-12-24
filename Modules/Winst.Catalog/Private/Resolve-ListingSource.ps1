@@ -85,7 +85,6 @@ function Resolve-ListingSource {
         $result.Notes += ('有 {0} 个版本列表页本次没能打开，已用其余页面解析' -f $failedPages.Count)
     }
 
-    $filterRule = $null
     $versionFilter = (Get-EntryString -Entry $source -Key 'versionFilter').Trim()
     if ($versionFilter) {
         $filterRule = New-MatchRule -Rule $versionFilter -Kind '版本过滤'

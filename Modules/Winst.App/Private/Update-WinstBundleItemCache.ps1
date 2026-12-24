@@ -18,7 +18,12 @@ function Update-WinstBundleItemCache {
         $names = @()
         foreach ($file in $plans) {
             if ($file['ValidationError']) { throw ([string]$file['ValidationError']) }
-            if ($file['NeedDownload']) { throw ('{0}: {1}' -f $file['Name'], $file['Reason']) }
+            if ($file['NeedDownload']) {
+                if (Get-EntryBool $file['Decl'] 'thenPasteUrl') {
+                    throw ('{0}，请先在终端执行 winst download {1}，再重新打包。' -f $file['Reason'], $Item['Id'])
+                }
+                throw ('{0}: {1}' -f $file['Name'], $file['Reason'])
+            }
             $names += [string]$file['Name']
         }
         $Item['CacheVersion'] = Get-WinstOfflinePackageVersion -Context $Context -Plan $chosen['Plan'] -CacheIndex $Lookup.CacheIndex -FilePlans $plans

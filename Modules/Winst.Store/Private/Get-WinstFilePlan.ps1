@@ -69,8 +69,9 @@ function Get-WinstFilePlan {
     $hasChecksum = $declaredHash -or $declaredHashFile
 
     # 包内取版主包及已知跨源的文件须有来源依据；旧离线套件仍按通常的完整性规则读取。
-    $sameOrigin = $meta.ManifestOrigin -and $meta.ManifestOrigin -ceq $ManifestOrigin
-    $verifyOrigin = -not $sameOrigin -and ($meta.ManifestOrigin -or (-not $Offline -and ($FreshMain -or $declaredHash -or ($declaredHashFile -and $CanCheckRemote))))
+    $paste = Get-EntryBool $File 'thenPasteUrl'
+    $sameOrigin = $meta.ManifestOrigin -and $meta.ManifestOrigin -ceq $ManifestOrigin -and $meta.ThenPasteUrl -eq $paste
+    $verifyOrigin = -not $sameOrigin -and ($meta.ManifestOrigin -or (-not $Offline -and ($paste -or $FreshMain -or $declaredHash -or ($declaredHashFile -and $CanCheckRemote))))
     if ($verifyOrigin) {
         if (-not $hasChecksum) {
             $plan['Reason'] = '缓存文件缺少当前软件源的来源记录，将重新下载'
@@ -144,12 +145,14 @@ function Get-WinstFilePlan {
     if (-not $reuseVersion -and $compareInfo.IsDefault) {
         if (Test-WinstFileVersionPriorBranch -Plan $plan -Meta $meta -FileIndex $FileIndex `
                 -FreshMain:$FreshMain -RefreshRaw ([string]$refresh.Raw)) {
-            if ($plan['NeedDownload'] -or (-not $RequireCurrent -and -not $hasChecksum)) { return $plan }
+            if ($plan['NeedDownload'] -or ((-not $RequireCurrent -or $paste) -and -not $hasChecksum)) { return $plan }
             $reuseVersion = $true
         }
     }
-    if (-not $reuseVersion -and -not $compareClickedFile -and (Test-WinstFileAddressBranch -Plan $plan -Meta $meta -Url $url)) { return $plan }
-    if (-not $RequireCurrent -and -not $reuseVersion -and -not $verifyOrigin -and -not $compareClickedFile -and (Test-WinstFileFreshMainBranch -Plan $plan -Context $Context -Uri $url `
+    # 声明了摘要的手动直链由摘要确认内容，中转页地址变化本身无需触发取包。
+    $compareByHash = $paste -and $hasChecksum
+    if (-not $reuseVersion -and -not $compareClickedFile -and -not $compareByHash -and (Test-WinstFileAddressBranch -Plan $plan -Meta $meta -Url $url)) { return $plan }
+    if (-not $RequireCurrent -and -not $compareByHash -and -not $reuseVersion -and -not $verifyOrigin -and -not $compareClickedFile -and (Test-WinstFileFreshMainBranch -Plan $plan -Context $Context -Uri $url `
             -RefreshRaw ([string]$refresh.Raw) -CanCheckRemote:$CanCheckRemote `
             -FreshMain:$FreshMain -Reason $FreshMainReason)) {
         return $plan

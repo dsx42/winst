@@ -21,8 +21,10 @@ function Write-WinstUpdateExitCode {
         if ($Result.NotInstalled -gt 0) { $parts += ('未安装 {0}' -f $Result.NotInstalled) }
         Write-Host ('  检查结果: {0}' -f ($parts -join ' / ')) -ForegroundColor Gray
     } elseif (-not $Check) {
+        $options = Get-WinstState -Name WinstOptions
+        $completedLabel = if ($options -and $options.DryRun) { '预览通过' } else { '已更新' }
         Write-WinstResultSummary -Result $Result -Fields @(
-            @{ Key = 'Updated'; Text = '已更新' },
+            @{ Key = 'Updated'; Text = $completedLabel },
             @{ Key = 'Skipped'; Text = '跳过' },
             @{ Key = 'Failed'; Text = '失败' },
             @{ Key = 'UpToDate'; Text = '已是最新' },

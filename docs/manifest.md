@@ -89,7 +89,7 @@
 
 ## 软件源
 
-winst 自身不含任何软件定义，全部条目来自软件源。三类来源，**彼此独立、互不覆盖**：同一 id 出现在多个源时都会显示，安装 / 更新时由用户选择（或 `--source` 指定）。
+软件目录的条目来自下列软件源。同一 id 可以出现在多个源中，各源独立解析，安装、下载和更新可用 `--source` 指定来源。首次安装自动选源时优先使用本地清单，其次是内置源，最后按添加顺序选择自定义源。已有安装记录时还会考虑可更新版本，详见 [CLI 命令](cli.md)。从本地包安装 winst 自身不需要软件源。
 
 | 来源 | 名称 | 位置 | 配置 |
 |---|---|---|---|
@@ -97,8 +97,9 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 | 内置源 | `dsx42/winst-manifest` | 独立的清单仓库，固定 `raw.githubusercontent.com` 地址，该仓库没有 release | 自动就位，不可删除 |
 | 自定义源 | `用户名/仓库` | `manifest add` 添加，列表存在 `<pkgDir>\manifests\sources.json` | 需显式添加 |
 
-- 只支持 GitHub 仓库源。`manifest add` 接受 `用户名/仓库`、仓库页地址、清单 raw 地址
-- 添加时会读取仓库的 `manifest.json`。清单读不到或格式有误时，会添加失败。如果只是某些软件写错了，仍可添加这个源。添加后请看有多少款软件可用。
+- 上表的本地文件按列出的路径顺序合并，目录内按文件名排序，排除 `*.meta.json` 和 `sources.json`。同一 id 区分大小写，重复时保留最先读到的定义并提示。增删文件后需重新启动 winst 以更新文件列表。
+- 远程源只支持 GitHub。`manifest add` 接受 `用户名/仓库` 或仓库主页，读取默认分支根目录的 `manifest.json`。也可以用 `/tree/<分支>/<目录>` 指定清单所在目录，或用 `/blob/<分支>/<文件>`、`raw.githubusercontent.com` 地址指定文件。
+- 清单读不到或根结构无效时添加失败。单个软件解析失败仍可添加该源，添加后请核对可用条目。
 - 源列表与清单缓存都存在 `<pkgDir>\manifests\` 下：多台机器共用同一 `pkgDir` 时，源配置一并共享
 
 ## 调试本地清单
@@ -114,7 +115,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 
 - `info <id> --force` 只解析这一个 id，但仍按 `-Force` 的既有语义重新读取全部软件源的清单本体；本地清单正文只从文件读取；条目解析仍会按 source.kind 抓取网页 / API、探测下载地址，可能联网。
 - 安装预览不会自动刷新软件源：先跑上面任一条取得解析结果，否则冷缓存下会提示「软件源里没有找到」。显式软件源预览的联网和写入边界见 [CLI 预览边界](cli.md#预览边界)。
-- 解析结果写在 `<pkgDir>\manifests\local.meta.json`：每条都带 `ok`、`error` 与解析出的版本与文件，脚本化核对可以直接读它。
+- 解析结果写在 `<pkgDir>\manifests\local.meta.json` 的 `apps` 数组里。核对 `ok`、`error`、`version` 和 `download.files` 时也要检查 `lastResolveError`。本次解析失败但保留上次成功结果时，`ok` 仍为 `true`，本次错误写入 `lastResolveError` 和 `notes`。
 - `--offline` 会跳过所有刷新（`manifest update` 直接拒绝执行），调试本地清单时不要加。
 
 ## 清单文件格式
@@ -143,15 +144,15 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 - **纯 JSON**：清单文件与本文 JSON 示例均不写注释
 - 请保存为 UTF-8，带不带 BOM 均可。本地文件的 UTF-8 格式有错时会报错。从网上下载的清单也可以按服务器指定的编码读取。
 - winst 生成或改写的清单缓存和 `.list` 使用 UTF-8 无 BOM。`bundle pack` 原样复制本地软件源清单，按收包顺序生成目标 `.list`
-- `_manifestVersion` 只用于人看与排错，winst 不按它做兼容分支；改内置清单时要一起更新
+- `_manifestVersion` 标记清单版本。合并本地文件时取最高值，软件本身的版本由各条目的版本规则决定。
 
 ## 写法与校验约定
 
-推荐把来源版本规则集中写为 `source.version`，每个下载文件的摘要规则集中写为 `source.files[].checksum`，卸载参数写为 `uninstall.args`。这些写法需要 winst v2026.11.11 或更高版本。这些对象是作者配置，解析锁、安装台账中的内部字段不能直接复制到清单。
+推荐把来源版本规则集中写为 `source.version`，每个下载文件的摘要规则集中写为 `source.files[].checksum`，卸载参数写为 `uninstall.args`。解析锁、安装台账中的内部字段不能直接复制到清单。
 
 - 条目及 `source`、`source.version`、`files[]`、`checksum`、`follow`、页面条件、`detect`、`shortcuts`、`uninstall`、复制规则、命令对象中的未知字段会报「不支持字段」，不会静默忽略拼写错误。`env` 的环境变量名、`match` 的接口字段名和 `restoreOnUpdate.list.where` 的筛选路径由作者指定。
 - 声明为字符串的字段不能用数字、对象或 JSON `null` 代替。`version.key` 在 XML 中额外接受非空字符串数组；`version.between` 使用至多两个字符串组成的数组，空数组仅在允许该字段的来源和取版方式中按未配置处理；不适用位置仍报错。
-- 布尔字段推荐使用 JSON `true` / `false`；兼容 `"true"` / `"false"` / `"1"` / `"0"` / `"yes"` / `"no"` / `"on"` / `"off"` 及数字 `1` / `0`，不区分大小写；无法识别的值报错。`stripTopDir` 和 `addToPath` 另有下文说明的路径写法。
+- 布尔字段推荐使用 JSON `true` / `false`。`source.thenPasteUrl` 只接受这两个布尔值。`stripTopDir` 和 `addToPath` 另按下文的路径规则处理。其余布尔字段兼容 `"true"` / `"false"` / `"1"` / `"0"` / `"yes"` / `"no"` / `"on"` / `"off"` 及数字 `1` / `0`，不区分大小写，无法识别的值报错。
 - 在适用的条目类型中，`postInstallCopy` 的每项必须有非空 `from` 与 `to`，`postInstall` / `uninstall.commands` 的每项必须有非空 `exe`。省略整个功能或写空数组表示不用它，填写不完整的规则会报出字段路径与下标。
 - `source.version` 与任一分散的来源版本字段或根级 `version` 不能混写；同一文件的 `checksum` 与旧 `hash*` 字段不能混写；`uninstall.args` 与根级 `uninstallArgs` 不能混写。字段对应关系见「兼容字段对照」。
 
@@ -178,7 +179,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 
 | 字段 | 默认值 | 说明 |
 |---|---|---|
-| `id` | 必填 | 单层目录名，**区分大小写**；但不允许与现有台账、缓存或目录中的 id 仅大小写不同，冲突时报错且不覆盖已有身份；不能为空、`.` / `..`、首尾空白、尾点、控制字符、Windows 文件名非法字符、保留设备名或超过 100 字符。以 `-` 开头的 id 无法直接用于 `winst info`。绿色版安装目录 = `<installRoot>\<id>`，包目录 = `<pkgDir>\<id>` |
+| `id` | 必填 | 单层目录名，**区分大小写**；但不允许与现有台账、缓存或目录中的 id 仅大小写不同，冲突时报错且不覆盖已有身份；不能为空、`.` / `..`、首尾空白、尾点、控制字符、Windows 文件名非法字符、保留设备名或超过 100 字符。避免以 `-` 开头，`info`、`install`、`update`、`uninstall` 等命令会将它当作选项。绿色版安装目录 = `<installRoot>\<id>`，包目录 = `<pkgDir>\<id>` |
 | `name` | `= id` | 显示名；`installer` 未声明 `detect.name` 时也用它生成注册表匹配规则 |
 | `description` | 空 | 一句话说明，参与 `search` 的关键字匹配 |
 | `homepage` | 空 | 作者提供的项目主页元数据，接受字符串；不参与下载定位、版本检测或安装决策 |
@@ -198,7 +199,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 | `postInstallCopy` | `[]` | `portable` / `file`：安装目录内复制 / 改名（`move: true` 为移动），`from` / `to` 均为相对路径，`from` 支持 `*` / `?` 通配；缺少或空白 `from` / `to` 时报含规则下标的字段错误；`from` 无命中或命中多个即报错；移动文件到 `.exe` 路径时，来源扩展名须为 `.exe` |
 | `postInstall` | `[]` | `portable` / `file`：安装后执行的命令。填写方式和成功退出码见[命令条目](#命令条目) |
 | `restoreOnUpdate` | 不启用 | 仅 `portable`，更新或重装时查询原有软件包并在 `postInstall` 后恢复，见[更新后恢复软件包](#更新后恢复软件包restoreonupdate) |
-| `installArgs` | 空 | 仅 `installer`：静默安装参数；应用包安装不使用它；含未闭合双引号或控制字符时清单报错 |
+| `installArgs` | 空 | 仅 `installer`。普通安装程序按模板展开参数，MSI 在 `/i <包路径> TARGETDIR=<安装目录> /qn` 后追加参数。应用包安装不传这些参数。含未闭合双引号或控制字符时清单报错 |
 | `uninstallArgs` | 空 | `uninstall.args` 的根级兼容写法；不能与 `uninstall.args` 同写；应用包卸载不使用它 |
 | `installerExe` | 空 | 仅 `installer`：主包是压缩包时，先解压再运行包内这个安装程序（支持 `{version}` 与 `*` / `?`）；无命中或命中多个即报错；声明它时 `stripTopDir` 表示外层包的解压规则。如果 ZIP 里装的是 MSIX，在 `detect` 里把 `method` 写成 `"appx"`，把 `name` 写成应用包名。这样卸载时才能找到它。 |
 | `processes` | `[]` | 进程名列表，见表后的「进程占用检测」；`download` 不安装，无需声明 |
@@ -207,7 +208,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 
 **不同类型忽略的字段**：
 
-- `installer` 忽略 `stripTopDir`（除非声明了 `installerExe`）、`portableMode`、`keep`、`mainExe`、`addToPath`、`env`、`shortcuts`、`postInstallCopy`、`postInstall`、`restoreOnUpdate` —— 安装位置与系统设置都由安装程序自己管理。写了会记一条提示，不会静默生效。
+- `installer` 忽略 `stripTopDir`（除非声明了 `installerExe`）、`portableMode`、`keep`、`mainExe`、`addToPath`、`env`、`shortcuts`、`postInstallCopy`、`postInstall`、`restoreOnUpdate`，这些字段有值时会记录提示。`extractFiles` 也不生效。
 - `download` 只保留下载来源与公共元数据；忽略全部安装、进程检测、系统设置、版本检测和卸载字段（`processes` / `stripTopDir` / `extractFiles` / `portableMode` / `keep` / `mainExe` / `addToPath` / `env` / `shortcuts` / `postInstallCopy` / `postInstall` / `restoreOnUpdate` / `installArgs` / `uninstall.args` / `installerExe` / `detect` / `uninstall`）。仅下载的软件也会检查 `env` 里的值是不是文本。`postInstallCopy` 不用于这类软件，只填 `from` 也可能通过检查。
 - `file` 忽略 `stripTopDir`、`extractFiles`、`portableMode`、`keep`、`restoreOnUpdate` 和 `mainExe`。主程序 = 主包落位文件；`postInstallCopy` 中与主包文件名完全一致的 `from` 且 `move: true` 时，主程序取该规则的完整相对路径 `to`（如 `bin/tool.exe`），保留子目录；仅复制不改变主程序。
 
@@ -225,7 +226,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 
 `stripTopDir` 与 `extractFiles` 的字符串写法都支持 `*` 与 `?`：`?` 匹配单个字符，`*` 匹配任意多个字符，其余字符按字面量处理。通配只在单个路径段内生效（不跨目录分隔符）；含 `[` / `]`、控制字符、绝对路径或上级目录段 `..` 的写法一律报错。通配命中由**包内实际条目**决定，因此不能用于判断「包里有几个候选」——多命中即报错，需要精确到唯一一项时改写更具体的路径或改用 `extractFiles` 逐条声明。通配命中的项若是目录，取其内容；命中的若是内层压缩包，按上表「先解出内层压缩包」处理。
 
-`stripTopDir` 穿过内层压缩包时，内层包逐层解到外层包根下的 `.winst-inner`、`.winst-inner2`…；内层压缩包是路径最后一段时，解开后的目录即交付目录。
+`stripTopDir` 接受布尔值或字符串。空字符串沿用默认值，字符串 `"true"` / `"false"` 按布尔值处理，其它非空字符串按路径处理，不能填数字。内层压缩包是路径最后一段时，解开后的目录即交付目录。
 
 `extractFiles` 非空时不必再写 `stripTopDir`。配套文件使用自己的 `extract: true`、`dest` 与 `stripTopDir`，其剥顶层默认是 `false`，不会继承主包的默认 `true`。路径选择与数据保留是两件事：`portableMode` / `keep` 决定如何处理旧安装目录。
 
@@ -288,11 +289,11 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 | `page` | 下载详情页，按元素定位下载按钮 | `url`（默认，从下载地址识别）、`page`（从页面内容识别）、`package`、`header`、`json`、`yaml` |
 | `json` / `yaml` | 接口以 JSON 或 YAML 提供下载信息 | 禁止声明 `version.from`；用 `version.key`，或 `version.kind` / `version.between` 从下载地址识别 |
 | `xml` | 从 XML 文档按字段路径和条件读取版本、下载地址与摘要 | 禁止声明 `version.from`；用 `itemsKey` / `match` 筛选父记录，再按 `version.key` 读取版本；特殊结构可用 XPath |
-| `magnet` | 磁力链接（BitTorrent），交给 `FluxDown-CLI` 取包 | 禁止声明 `version.from`；用 `version.kind` / `version.between` 从文件名 `dn` 识别 |
+| `magnet` | 磁力链接（BitTorrent），由 FluxDown 服务或独立 CLI 取包 | 禁止声明 `version.from`，用 `version.kind` / `version.between` 从文件名 `dn` 识别 |
 
 `version.from` 写错取值会直接报错并列出可用值，不会静默回落。
 
-**GitHub 走网页通道**：GitHub API 的匿名配额按出口 IP 计（同一 NAT 多机共享 60 次/小时）且常被企业网络拦截，因此 winst 只读 `releases/latest` 跳转、`releases` 列表页、`releases/expanded_assets/<tag>`、`releases/download/<tag>/<文件>`，不消耗配额、不需要令牌。发布列表（tag / 标题 / 正文 / 预发布标记）统一取自 `releases` 列表页，见下文 github 源。
+**GitHub 走网页通道**。winst 通过 `releases/latest` 跳转和 `releases` 列表页查找发布，按需读取 `releases/expanded_assets/<tag>` 资产列表，标准下载路径为 `releases/download/<tag>/<文件>`。此流程不需要 GitHub API 令牌。
 
 ### direct 源
 
@@ -324,7 +325,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 }
 ```
 
-`source.repo` 必填，`source.files` 至少一项。`files[]` 的定位方式二选一：
+`source.repo` 必填，格式为 `用户名/仓库`。至少声明一个文件。只有一个 `url` 时可简写为 `source.url`。每个文件选择以下一种定位方式。
 
 - `url` 可写完整地址，也可只写文件名（如 `"rufus-{version}.exe"`）→ 自动补全 `releases/download/<tag>/<文件名>`；逐个探测地址可用性
 - `file` 使用[通用匹配规则](#通用匹配规则) → 读该发布的资产列表再匹配；无命中即报错，多命中取第一个并提示
@@ -345,7 +346,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 - `file` 匹配规则在该发布的资产列表里一个都没命中，或该发布还没上传任何资产
 - `files[].url` **只写了文件名**（地址由 winst 拼成）且探测确认文件缺失（`404` / `410`）
 
-清单自己写了完整地址模板时（如 `https://…/download/v{version}/x.exe`）且探测确认文件缺失时，按配置错误报错。`latestOnly: true` 可关闭整个回退逻辑。
+清单自己写了完整地址模板时（如 `https://…/download/v{version}/x.exe`）且探测确认文件缺失时，按配置错误报错。`latestOnly` 默认为 `false`，设为 `true` 可关闭缺文件时回退到更早发布的逻辑。`skipExistsCheck: true` 只跳过 `url` 探测，仍会按 `file` 匹配资产列表。
 
 `version.from` 的取值与约束：
 
@@ -357,7 +358,9 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 | `releaseTitle` | 发布标题 | 必须写 `version.between` |
 | `releaseBody` | 发布正文 | 必须写 `version.between` |
 
-`releaseTag` 是 **tag 前缀**，用于把候选限定在该前缀的发布里（含预发布；在这些发布里按版本号取最高），适合一个仓库用不同前缀发布多条产品线的情况。前缀在生成版本号时会被去掉（`cli-v1.2.3` + 前缀 `cli-v` → 版本 `1.2.3`），因此 `{version}` 可直接用在 URL 模板里。
+`releaseTag` 是 **tag 前缀**，匹配时不区分大小写。只在该前缀的发布中按版本号取最高，包含预发布。生成版本号时会去掉前缀（`cli-v1.2.3` + 前缀 `cli-v` → 版本 `1.2.3`）。
+
+使用 `file` 或 `package` 取版时，匹配资产和展开文件模板先用 tag 推导的版本，软件版本随后从主包文件名或包内读取。`releaseTitle` 和 `releaseBody` 则直接用识别出的版本展开模板。`{tag}` 始终取原始标签。
 
 ### listing 源
 
@@ -388,7 +391,7 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 | `version.filter` | 不过滤 | 按[通用匹配规则](#通用匹配规则)过滤候选版本；`preset:stable` 接受 2～4 段纯数字版本及可选的单个 `v` / `V` 前缀、首尾空白 |
 | `version.sort` | `semver` | `text` 按序号字符串从高到低排序，`semver` 按版本比较规则从高到低排序；其它取值报错 |
 | `skipExistsCheck` | `false` | `true` 时不探测候选主包地址，直接采用排序后的首个候选 |
-| `files` | 无 | 至少一项，只接受 `url`；主包可用版本模板，固定滚动地址要求过滤后只有一个版本候选 |
+| `files` 或 `url` | 无 | 至少声明一个文件，只接受 `url` 定位。主包可用版本模板，固定滚动地址要求过滤后只有一个版本候选 |
 
 `indexUrl` 没有 `*` 时按目录地址读取，路径统一以一个 `/` 结尾，查询串和片段保留。例如 `https://example.com/releases` 会读取 `https://example.com/releases/`。有 `*` 时必须为绝对 HTTP(S) 地址，只允许最后一个路径段包含 `*`，末尾 `/` 可省略；主机名、父目录中含 `*`，或同时带查询串、片段的通配地址会报错。例如 `https://dlcdn.apache.org/maven/maven-*` 会先读取 `https://dlcdn.apache.org/maven/`，再匹配该层的 `maven-*` 子目录，不递归展开下一层通配。
 
@@ -417,21 +420,27 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 
 浏览器抓取与点击取址各自使用一次整体截止时间，覆盖启动、协议命令、页面等待、点击、读取和代理尝试；耗尽后停止后续点击并清理会话。导航错误、禁止下载设置失败、无法取得退出码或非零退出均不采纳页面内容。临时目录只有在重新查询确认对应浏览器进程已退出后才删除，清理失败时保留目录。页面来源解析成功时，清理失败的原因记入解析备注。解析也失败时，清理原因附在解析错误之后。
 
-浏览器取址时，winst 为主包和每个附件分别取得下载请求所需的 Cookie、Referer 和 User-Agent，然后关闭浏览器。页面凭据仅保留在当前 winst 进程内。下载中断后，当前文件的实际地址带查询参数时会重新解析页面；仅下载页地址带查询参数时沿用当前文件地址。
+自动使用无头浏览器取址时，winst 为各文件分别取得下载请求所需的 Cookie、Referer 和 User-Agent，然后关闭浏览器。页面凭据仅保留在当前 winst 进程内。下载中断后，当前文件的实际地址带查询参数时会重新解析页面，仅下载页地址带查询参数时沿用当前文件地址。手动粘贴直链的主包不使用这些凭据。
 
 取址方式 `link` 与 `click` **二选一**（同时写会报错）：
 
 | 字段 | 用途 | 约束 |
 |---|---|---|
-| `link` | 静态 HTML 里定位 `<a>`（相对地址按 `pageUrl` 解析为绝对地址） | 至少写一个条件（`class` / `id` / `text` / `href`）；空规则会命中第一个链接，因此被拒绝 |
-| `click` | 下载地址由点击时的页面脚本生成时用；写法为步骤数组 | 省略 `fetchWith` 时自动使用浏览器；显式填写时只能为 `browser`，`iwr` 与点击取址冲突；每一步至少要一个条件 |
+| `fetchWith` | 选择页面抓取方式 | `iwr`（默认，发送 HTTP 请求）或 `browser`（使用无头 Edge）。直接使用 `click` 时默认且只能用 `browser` |
+| `link` | 在页面 HTML 里定位 `<a>`，相对链接以页面的最终地址为基准 | `class` / `id` / `text` / `href` 至少写一个非空条件 |
+| `click` | 点击页面控件获取下载地址 | 写成步骤数组，每一步至少指定一个条件 |
 | `thenLink` | `link` 命中的是网页（中转页）时，再抓一层定位真实地址 | 必须搭配 `link`；不能与 `thenClick` 同用；需要 `thenLink.link`（中转页上的定位规则，至少写一个条件）或 `files[0].file`；显式写了空的 `thenLink.link` 时即使有 `files[0].file` 也会被拒绝 |
 | `thenClick` | `link` 命中中转页后还要在浏览器里点按钮取址 | 必须搭配 `link`；不能与 `click` 同用；步骤数组每一步至少要一个条件 |
+| `thenPasteUrl` | `link` 命中中转页，下载时由用户粘贴主包直链 | 仅限 `page` 来源，必须是 JSON 布尔值，默认 `false`。设为 `true` 时必须搭配有效的 `link`，与 `click`、`thenClick`、`thenLink`、主包 `checksum.click` 和兼容字段 `hashClick` 互斥 |
 | `files[0].checksum.click` | 取址成功后，在同一无头浏览器会话中点击控件并读取可见摘要 | 必须搭配 `click` 或 `thenClick`，且主包 `checksum.format` 必须是 `page`。步骤写法与 `click` 相同。未声明时不做额外点击 |
 
 `link` / `thenLink.link` / `click` / `thenClick` / `files[0].checksum.click` 的条件键只有 `class`、`id`、`text`、`href`。`class` / `id` / `text` 都是不区分大小写的子串匹配，`href` 使用[通用匹配规则](#通用匹配规则)；同一步写多个条件时必须全部满足。`source.link` 与 `thenLink.link` 的空对象 `{}`、所有条件都为空字符串，都会报 `source.link 至少要写一个条件` 或 `source.thenLink.link 至少要写一个条件`；`click` / `thenClick` / `files[0].checksum.click` 的任一步为空也同样报错。`click` 与 `thenClick` 实际执行都使用无头浏览器；使用 `thenClick` 时，`fetchWith` 决定怎样打开第一个下载页。后面的中转页总是用 Edge 打开。`files[0].checksum.click` 在取址成功拿到下载地址**之后**执行，不参与下载事件捕获——下载步骤仍写在 `click` / `thenClick` 里。
 
-`link` 在下载页无命中时会检查 iframe；候选项经过 `files[0].file` 过滤后取第一个。使用 `thenLink` 时，若声明 `thenLink.link`，最终地址只由它筛选，`files[0].file` 不再参与第二次筛选；未声明 `thenLink.link` 时才用 `files[0].file` 过滤中转页全部链接并取第一个。
+`link` 在下载页无命中时会检查 iframe。声明 `files[0].file` 后，winst 先按该规则筛选第一层链接，取第一个命中项。自动取址时，完整 URL 和文件名只要有一个匹配即可。若第一层链接指向中转页，需确保规则也能匹配中转页地址。
+
+- `thenLink` 声明了 `thenLink.link` 时只按它筛选中转页上的链接，否则使用 `files[0].file`。
+- `thenClick` 和直接使用 `click` 都会用已声明的 `files[0].file` 筛选浏览器捕获的下载地址。
+- `thenPasteUrl` 只按中转页地址中识别出的源文件名筛选，详见[下载时手动粘贴直链](#下载时手动粘贴直链)。
 
 `version.from: "header"` / `"json"` / `"yaml"` 优先使用独立版本地址（见「独立版本地址」）；其中 `json` / `yaml` 的 `version.key` 指接口字段，不读取页面字段。其余取值与优先级：
 
@@ -441,9 +450,37 @@ winst 自身不含任何软件定义，全部条目来自软件源。三类来�
 4. 完全未声明版本字段与识别规则时可保留未知版本；声明的字段或规则取版失败时报错，不允许用条目固定版本兜底
 5. `version.from: "package"` → 页面 / 地址都不找版本，等主包下载后取；此时不能再写 `version.key` / `version.kind` / `version.between`
 
-`source.pageUrl` 必填。`files[0]` 是主包（只用于「挑哪一个」与校验）；第 2 项起是附件。`url` 可以是固定网址，也可以带 `{version}`。省略 `dest` 时，附件只保存在下载文件夹里。主包不能写 `url`（地址由页面提取），只能写 `file` 匹配规则（见[通用匹配规则](#通用匹配规则)）；主包 `dest` 忽略并提示。`skipExistsCheck` 默认 `false`，控制最终下载地址探测。
+`source.pageUrl` 必填。只下载主包且无需指定文件属性时，可省略 `files`。主包地址由页面提取，`files[0]` 不能写 `url`，可写 `file`、`name`、`checksum` 等属性。主包 `dest` 忽略并提示。第 2 项起为附件，须写完整的 `url`，可带 `{version}`。省略 `dest` 且不解压的附件只保存在缓存中。`skipExistsCheck` 默认 `false`，控制自动取址后的主包地址探测。
 
 主包使用 `files[0].checksum.format: "page"` 时，默认按文件名在页面条目内就近提取摘要，条目边界与 `digest` 相同。若摘要只在点击后的文案或弹层里出现，可搭配 `click` 或 `thenClick` 声明 `source.files[0].checksum.click`，步骤写法与 `click` 相同。取址成功后，浏览器在同一无头会话中执行 `checksum.click`，从可见文本中读取唯一的 32 / 40 / 64 / 128 位十六进制摘要。摘要尚未出现或暂时不唯一时会限时重试。版本和就近摘要取自额外点击前的页面快照。校验优先采用就近提取的摘要，提取失败时采用点击取得的摘要。两种方式都未取得可用摘要时，报无法提取校验值。
+
+#### 下载时手动粘贴直链
+
+站点要求用户在中转页完成验证才能复制下载链接时，可设置 `source.thenPasteUrl: true`。例如，以下条目用列表页上的文件名选择语言和架构，再从该文件所在条目读取摘要。
+
+```json
+{
+  "id": "Win11",
+  "name": "Windows 11 商业版",
+  "type": "download",
+  "source": {
+    "kind": "page",
+    "pageUrl": "https://ntriver.org/download-windows-11",
+    "link": {"href": "https://ntriver.org/drive?zh-cn_windows_11_business*_x64_*.iso"},
+    "thenPasteUrl": true,
+    "version": {"between": ["version_", "_x64"]},
+    "files": [{"file": "*.iso", "checksum": {"format": "page"}}]
+  }
+}
+```
+
+- `fetchWith` 只控制列表页，默认使用 HTTP 请求。刷新清单不会打开中转页。需要用户提供主包直链时，winst 在默认浏览器中打开中转页，用户将直链粘贴到原终端。附件仍按各自的声明下载。使用 `--yes`、静默取包或重定向输入时无法提示粘贴，建议先在终端执行 `winst download <id>`。详见[在终端粘贴下载直链](cli.md#在终端粘贴下载直链)。
+- 对每条候选链接，winst 从 URL 路径末尾提取文件名。查询串不含 `&`、`=` 或 `;` 时，也会将它解码一次作为候选名称，如 `/drive?example.iso`。名称必须是安全的单层文件名，并符合已声明的 `files[0].file`。有查询串且未写文件规则时，只考虑带扩展名的名称。跳过无法唯一确定名称的链接，按原顺序选第一个有效链接，全部跳过时才报错。
+- `files[0].name` 只决定本地保存名。检查直链响应中的文件名、在列表页或外部校验文件中按名称查找摘要时，均使用源文件名。响应未提供明确文件名时仍可继续，建议声明摘要以校验内容。
+- `version.from: "url"` 使用选中的中转页地址。`checksum.format: "page"` 按源文件名在列表页就近提取摘要，同一条目列出多种算法时优先采用 SHA-256。也可使用固定的 `checksum.value` 或独立的绝对 HTTP(S) `checksum.file`。解析时还没有主包直链，因此主包不能使用 `checksum.header`、相对的 `checksum.file` 或 `{urlQuery:参数名}`。这些约束同样适用于兼容字段 `hashHeader` 和 `hashFile`。
+- 无论 `skipExistsCheck` 如何设置，winst 都不会把中转页当作文件探测。建议提供版本或摘要。缓存需要依靠远端大小、ETag 或修改时间判断是否可用时，中转页不能提供这些信息，需重新取包。
+
+#### 点击取址和读取摘要
 
 飞牛 fnOS 示例（下载点「直接下载」，摘要在「MD5」控件弹出的文案里）：
 
@@ -512,15 +549,15 @@ files:
 
 主包 `files[0]` 的选择与版本归属：
 
-- `urlKey` 必填；只写 `file` 无法定位地址，`url` 与 `urlKey` 互斥。`urlKey` 可配 `file`，按下载 URL 的文件名匹配候选。
+- `urlKey` 必填；只写 `file` 无法定位地址，`url` 与 `urlKey` 互斥。`urlKey` 可配 `file`，对完整下载 URL 和提取的文件名应用同一条规则，任一匹配即可。
 - `files[0].itemsKey` 未配置时，父发布本身也是文件项。非空时从每个父发布的该字段取子文件数组或单个子文件；`match`、`file`、`urlKey`、`checksum.key`、`checksum.fileKey` 均相对于子文件，而 `source.version.key` 始终相对于父发布。
 - 未声明 `version.sort`、`version.filter`、主包 `itemsKey` 时，按接口顺序采用第一个满足 `match` / `file` 且能读到 URL 的父项；只声明 `version.filter` 时先过滤父项，再按相同方式选文件。
 - 声明 `version.sort: "semver"` 时先选唯一最高父发布，再选文件；该发布缺少目标文件、字段或有效下载地址即报错，不尝试较低版本。
 - 配置非空主包 `itemsKey` 时必须先确定唯一父发布，再要求 `match` / `file` 恰好匹配一个子文件；没有排序且父发布不唯一，或子文件多匹配，均报歧义。
-- `match` 是字段路径到期望文本的对象，所有条件都要满足，文本比较不区分大小写；它不使用通用匹配规则。`file` 使用通用匹配规则。
+- `match` 是字段路径到期望文本的对象。各字段值与期望文本都去掉首尾空白后做完整比较，忽略大小写。所有条件都要满足。`match` 不支持通配或正则，`file` 使用[通用匹配规则](#通用匹配规则)。
 - 版本优先取父发布的 `version.key`；未写它时，从最终主包 URL 先按 `version.between` 截取，再按 `version.kind` 识别，完全未声明版本规则时可保留未知版本；声明规则但识别失败时报错，不能用固定版本兜底。
 - `checksum.key` / `checksum.fileKey` 只在主包读取；`checksum.key` 定位文件摘要，可用 `checksum.encoding` 指定编码。`checksum.fileKey` 定位校验文件的地址，可用 `checksum.format` 指定文件格式。第 2 项起的配套文件必须填写完整地址 `url`，不能使用 `urlKey` 或 `itemsKey`。
-- `checksum.fileMatch` 只支持 `json` / `yaml` 主包，非空时必须配合非空 `files[0].itemsKey`，并与非空 `checksum.file` / `checksum.fileKey` 互斥。它在选中父发布的同一子文件集合中，用主包的 `urlKey` 读取每个子文件的地址，再按地址文件名应用通用匹配规则；必须恰好匹配一个校验文件，缺少匹配或匹配多个都报错；匹配出的地址必须为绝对 HTTP(S) 地址，否则报错。主包的 `match` / `file` 条件不参与校验文件筛选。
+- `checksum.fileMatch` 只支持 `json` / `yaml` 主包，非空时必须配合非空 `files[0].itemsKey`，并与非空 `checksum.file` / `checksum.fileKey` 互斥。它在选中父发布的同一子文件集合中，用主包的 `urlKey` 读取每个子文件的地址，再按完整地址或文件名应用通用匹配规则；必须恰好匹配一个校验文件，缺少匹配或匹配多个都报错；匹配出的地址必须为绝对 HTTP(S) 地址，否则报错。主包的 `match` / `file` 条件不参与校验文件筛选。
 - `checksum.fileMatch` 取得的校验文件地址可配 `checksum.format`，默认 `sha256sums`；新 `checksum` 对象只选一种摘要来源，不能同时填写 `key` 与 `fileMatch`。接口只提供校验文件链接时，取得摘要需要额外 GET 校验文件。
 
 启用版本过滤或排序时，缺少版本字段、版本为 `null` 或空字符串的候选会被排除，排除后没有候选才报错；其余候选参与原文过滤与版本比较。没有启用过滤或排序但配置了非空 `source.version.key` 时，选中的发布缺少该字段或字段为空仍会报错。请求失败、响应不符合指定格式、集合字段缺失、排序版本不是完整单行版本形状、跟随地址非法或候选歧义，也会使条目解析失败并指出步骤或字段。详情响应只用来读取发布及其文件。请求使用现有 HTTP 代理和进程内缓存。
@@ -669,10 +706,10 @@ XML 请求使用现有 HTTP 代理与进程内缓存。XML 格式非法、文档
 }
 ```
 
-- `source.files` 至少一项；地址必须是完整磁力链接（`magnet:` 开头）；不接受 `{version}` / `{versionMajor}` / `{versionMinor}` / `{tag}` 占位符
+- 至少声明一个文件，单个磁力链接可直接写在 `source.url`。每个地址必须是以 `magnet:` 开头的完整磁力链接，不接受 `{version}` / `{versionMajor}` / `{versionMinor}` / `{tag}` 占位符。
 - 只有声明 `version.kind` 或 `version.between` 时才从文件名（`dn` 参数）识别；两者同写时先按 `version.between` 截取，再按 `version.kind` 识别。未声明规则时可保留未知版本；声明规则但识别失败时报错，不允许声明固定版本兜底
 - 文件大小从 `xl` 参数取；`files[].name` 可覆盖文件名，未写时用 `dn`
-- 交给 `FluxDown-CLI`（下载引擎）以 BitTorrent 任务取包
+- 优先交给本机 FluxDown 服务处理。服务未接单时使用独立的 `FluxDown-CLI`。磁力链接不能使用 HTTP 引导下载。
 
 ## 版本号处理
 
@@ -737,11 +774,11 @@ YAML 版本路径须定位到单个版本文本，如 `version` 或 `releases.0.
 | `{versionMinor}` | 版本号按 `.` 切分的第二段（`2.6.5` → `6`）；版本不足两段时报错，不补零 | 同上 |
 | `{tag}` | 用标签原文匹配文件名。例如 `v1+2` 中的 `+` 匹配加号，在 `re:` 规则里也一样 | github 源的 `files[].file` |
 | `{tag}` | 按网址路径段编码。例如标签 `v1+2` 在下载网址里展开为 `v1%2B2` | github 源的 `files[].url` |
-| `{urlQuery:参数名}` | 本文件下载地址查询串里该参数的值 | `files[].checksum.file` |
+| `{urlQuery:参数名}` | 本文件下载地址查询串里该参数的值 | `files[].checksum.file`，启用 `thenPasteUrl` 的主包除外 |
 | `{installDir}` / `{installRoot}` | 实际路径 | `installArgs`、`env`、`addToPath`、`postInstall`、`uninstall.commands`、`restoreOnUpdate.list`、`restoreOnUpdate.install`、`detect.pathGlob` / `detect.exe`；`postInstallCopy` 只按安装目录内的相对路径使用 |
 | `%VAR%` | `env` / `addToPath` 中原样写入；执行命令前展开 | `env` / `addToPath` / `postInstall` / `uninstall.commands` / `restoreOnUpdate.list` / `restoreOnUpdate.install` |
 
-`files[].file` 中的版本占位符只适用于已取得版本的 github 源；page / json / yaml 在识别主包版本前就需要匹配文件，因此主包 `file` 应使用固定文字和通配符。正则规则中的版本值按字面量转义，`{versionMajor}` / `{versionMinor}` 与 `{version}` 遵循相同规则。
+`files[].file` 中的版本占位符只适用于 github 源。page / json / yaml 在识别主包版本前就需要匹配文件，应使用固定文字和通配符。github 的 `file` 正则规则与应用包的 `uninstall.name` 正则规则都会把版本值按字面量转义。magnet 文件声明不展开版本占位符，`name` 请写实际保存名。
 
 使用版本占位符时必须已取得相应版本；版本未知时报错，不替换为空串。`direct` 即使跳过存在性探测，各文件展开后的 URL 也必须是绝对 HTTP(S) 地址。文件名去首尾空白后用于重复检查与缓存落盘，大小写不同的同名文件也算重复。`{urlQuery:参数名}` 按参数名精确区分大小写，同名参数重复时取首值；保留值的百分号编码（如 `%26`、`%2B`、`%25`），不解码为 URL 结构字符，也不二次编码；替换值作为字面文本插入，不再解释其内部占位符。
 
@@ -787,7 +824,7 @@ direct / page 的版本文本识别先按 `version.between` 截取，再按 `ver
 |---|---|
 | `source.version.rewrite` | 源侧解析出的版本（tag / 文件名 / 页面 / 接口 / 包内信息） |
 | `detect.versionRewrite` | 本机检测出的版本（`registry` / `fileVersion` / `cliVersion` 等全部检测方式） |
-| `files[].versionRewrite` | 作用于该文件下载声明的版本占位符，不改写软件整体版本 |
+| `files[].versionRewrite` | 改写文件模板展开使用的版本，适用于 direct / github / listing / xml 文件和 page / json / yaml 的配套文件。主包及独立取版附件的 `sourceVersion` 仍记录上游原值 |
 
 来源与本机检测各自需要归一时，分别声明对应规则。下载地址、文件名及校验声明在来源解析阶段使用该文件的版本展开；计划中的 `mainExe`、`detect`、复制和命令字段使用来源归一后的软件版本展开。`{tag}` 始终使用发布 tag。来源发生版本改写时，改写前的值保存在解析锁的 `sourceVersion`。
 
@@ -823,7 +860,7 @@ direct / page 的版本文本识别先按 `version.between` 截取，再按 `ver
 }
 ```
 
-也可填写 `SHA256SUMS` 这类同目录文件名，格式默认 `sha256sums`。文件名按 URL 编码规则解释；解码后不能是 `.` / `..`，不能含 `/`、`\`、`:`、`?`、`#` 或控制字符，否则解析报错；不支持相对目录路径。非 HTTP(S) 的完整校验地址同样报错。`magnet` 下载地址不能作为补全基准，必须填写完整 HTTP(S) 校验地址；否则报「checksum.file 使用文件名时，本文件下载地址必须是绝对 HTTP(S) 地址」。校验文件不在同目录，或校验接口需要独立查询参数时，应填写完整地址；需要复用下载地址参数时可在完整地址中显式使用 `{urlQuery:参数名}`。文件名补全同样适用于兼容字段 `hashFile`，不适用于接口返回的 `checksum.fileKey` / `checksum.fileMatch` 地址。
+也可填写 `SHA256SUMS` 这类同目录文件名，格式默认 `sha256sums`。文件名按 URL 编码规则解释；解码后不能是 `.` / `..`，不能含 `/`、`\`、`:`、`?`、`#` 或控制字符，否则解析报错；不支持相对目录路径。非 HTTP(S) 的完整校验地址同样报错。`magnet` 和启用 `thenPasteUrl` 的主包必须填写完整 HTTP(S) 校验地址，后者还禁止使用 `{urlQuery:参数名}`。校验文件不在同目录，或校验接口需要独立查询参数时，应填写完整地址；需要复用下载地址参数时可在完整地址中显式使用 `{urlQuery:参数名}`。文件名补全同样适用于兼容字段 `hashFile`，不适用于接口返回的 `checksum.fileKey` / `checksum.fileMatch` 地址。
 
 固定摘要、响应头和 XML 摘要字段使用十六进制。JSON / YAML 主包的 `checksum.key` 默认为十六进制，填写 `checksum.encoding: "base64"` 可读取标准 Base64。解码后按字节数识别算法，16、20、32、64 字节分别对应 MD5、SHA1、SHA256、SHA512。全部字段及适用位置见下一节。
 
@@ -835,9 +872,9 @@ direct / page 的版本文本识别先按 `version.between` 截取，再按 `ver
 | JSON / YAML | 简单扁平响应默认取第一个合适项；`version.sort` 选择唯一最高父发布；非空文件 `itemsKey` 要求唯一父发布与唯一子文件 | 选定最高父发布后缺文件即报错，不尝试低版本 |
 | XML | `itemsKey` + `match` 或 XPath 必须选出唯一父记录；文件记录也必须唯一 | 无匹配或多匹配均报错，不按顺序取首个，不自动挑最高版本 |
 
-page 的架构筛选应把架构词限定到文件名，避免被目录中的 `x64` 命中而选到另一架构文件。
+page / json / yaml 的 `file` 和接口的 `checksum.fileMatch` 都可能匹配完整地址。按架构筛选时，应把架构词限定到文件名，避免误匹配目录中的 `x64`。启用 `thenPasteUrl` 时，`file` 仅匹配源文件名。
 
-JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `match` 按去首尾空白后的区分大小写完整文本比较。两者都不使用通用匹配规则；需要按下载文件名通配筛选 JSON / YAML 主包时使用 `file`。
+JSON / YAML 和 XML 的 `match` 均去掉字段值和期望文本的首尾空白后做完整比较。JSON / YAML 忽略大小写，XML 区分大小写。
 
 ## 文件级属性
 
@@ -846,7 +883,7 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `url` | 无 | 下载地址或模板。direct、github、listing 可用于主包及配套文件，page、json、yaml、xml 仅用于配套文件。magnet 的每个文件都须填写完整磁力链接 |
-| `file` | 无 | github 按资产文件名匹配，page 主包按完整 URL 或文件名匹配，json / yaml 主包可搭配 `urlKey` 筛选文件。匹配语法见[通用匹配规则](#通用匹配规则) |
+| `file` | 无 | github 按资产文件名匹配。page 主包按完整 URL 或文件名匹配，启用 `thenPasteUrl` 时只匹配源文件名。json / yaml 主包可搭配 `urlKey` 按完整 URL 或文件名筛选。匹配语法见[通用匹配规则](#通用匹配规则) |
 | `urlKey` | — | `json` / `yaml` 主包或 `xml` 文件：存放下载地址的字段路径；XML 相对于本项选中的文件记录，结果必须唯一非空；与 `urlXPath` 互斥 |
 | `urlXPath` | 空 = 未配置 | 仅 `xml`：相对于本项文件记录读取下载地址的 XPath，与 `urlKey` 互斥；主包必须选择其一，配套文件还可写 `url`；结果须唯一非空，相对地址必须配 `source.baseUrl`，详见「xml 源」 |
 | `itemsKey` | 父记录本身 | 字符串；`json` / `yaml` 仅主包可用，相对于父发布取子文件数组或对象；`xml` 主包和配套文件均可用，相对于父记录取子文件节点，再按本项 `match` 筛选；父记录与最终匹配文件均须唯一，详见对应来源 |
@@ -854,24 +891,24 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 | `extract` | `false` | 该文件是压缩包，安装时解压到 `dest`（仅配套文件） |
 | `stripTopDir` | `false` | `extract` 时该压缩包自己的剥壳设置 |
 | `name` | 空 = 从地址或来源推导 | 下载产物文件名（地址里带不出文件名时用；magnet 源也可覆盖 `dn`）；github 的 `file` 使用实际资产名。同一条目的全部下载产物必须使用不重复的文件名（Windows 不区分大小写），否则报「下载文件名重复」。`winst-download`、`.tasks`、`.local` 与以 `.fdownloading` 结尾的名称由下载暂存使用，声明这些名称会报「下载文件名与下载暂存路径冲突」。下载目标为 `.exe` 时，引擎交回的文件也须以 `.exe` 结尾。下载引擎按单层文件名使用它：不能含 `\` / `/`、`.` / `..`、保留设备名或超过 100 字符，规划时无法使用会报「下载信息不完整（文件名不合法或地址为空）」 |
-| `checksum.header` | 无；选用时须非空 | HTTP 来源可用，magnet 不支持。对最终下载地址发 HEAD，以指定响应头作为摘要；与其它摘要来源互斥，不能配校验文件格式。响应头必须是非空十六进制摘要，长度只接受 32（MD5）/ 40（SHA1）/ 64（SHA256）/ 128（SHA512）；请求失败、缺头或格式非法时条目解析失败。解析结果保存取得的摘要，下载后按该摘要校验；package 来源用此摘要与本地包实际摘要判断远端有无新包，本地缺包时无法比较。已存在包按摘要一致复用、不一致重取，不因地址变化强制重取 |
+| `checksum.header` | 无；选用时须非空 | HTTP 来源可用，magnet 和启用 `thenPasteUrl` 的主包不支持。对最终下载地址发 HEAD，以指定响应头作为摘要；与其它摘要来源互斥，不能配校验文件格式。响应头必须是非空十六进制摘要，长度只接受 32（MD5）/ 40（SHA1）/ 64（SHA256）/ 128（SHA512）；请求失败、缺头或格式非法时条目解析失败。解析结果保存取得的摘要，下载后按该摘要校验；package 来源用此摘要与本地包实际摘要判断远端有无新包，本地缺包时无法比较。已存在包按摘要一致复用、不一致重取，不因地址变化强制重取 |
 | `checksum.value` | 无；选用时须非空 | 固定摘要。算法由长度推断：32 → MD5，40 → SHA1，64 → SHA256，128 → SHA512；长度必须为 32 / 40 / 64 / 128 且内容为十六进制；不能与其它摘要来源混写 |
-| `checksum.file` | 无；选用时须非空 | 外部校验文件的完整 HTTP(S) 地址或同目录文件名；文件名按本项下载 URL 的目录补全，不继承查询参数或片段，magnet 必须写完整地址，详见「摘要对象」；可配 `checksum.format`，默认 `sha256sums`；不能与其它摘要来源混写 |
+| `checksum.file` | 无；选用时须非空 | 外部校验文件的完整 HTTP(S) 地址或同目录文件名；文件名按本项下载 URL 的目录补全，不继承查询参数或片段，magnet 和启用 `thenPasteUrl` 的主包必须写完整地址，详见「摘要对象」；可配 `checksum.format`，默认 `sha256sums`；不能与其它摘要来源混写 |
 | `checksum.format` | 校验文件默认 `sha256sums` | 校验值的提取方式，见下方枚举；`checksum.fileKey` / `checksum.fileMatch` 取得的地址同样适用 |
 | `checksum.key` | 无；选用时须非空 | `json` / `yaml` 主包或 `xml` 文件的摘要字段路径；相对于选中的文件项。默认读取十六进制摘要，长度为 32 / 40 / 64 / 128 字符。XML 要求结果唯一非空，且与 `checksum.xpath` 互斥 |
 | `checksum.encoding` | `hex` | 仅 `json` / `yaml` 主包的 `checksum.key` 可用。`hex` 读取十六进制文本，`base64` 解码标准 Base64。所得摘要必须为 16、20、32 或 64 字节，分别对应 MD5、SHA1、SHA256、SHA512。编码名、编码内容或长度无效时，条目解析失败。与其它摘要来源搭配也会报错 |
 | `checksum.xpath` | 无；选用时须非空 | 仅 `xml`：相对于本项文件记录读取摘要的 XPath，与 `checksum.key` 互斥；结果须唯一非空，必须为 32 / 40 / 64 / 128 位十六进制，分别对应 MD5 / SHA1 / SHA256 / SHA512；不能与其它摘要来源同写 |
 | `checksum.fileKey` | 无；选用时须非空 | 仅 `json` / `yaml` 主包：文件项里校验文件地址的字段名；声明 `itemsKey` 时相对于子文件，字段缺失即报错，可配 `checksum.format` |
 | `checksum.click` | 不额外点击 | 仅 page 主包的 `format: "page"`；条件步骤数组，字段与页面 `click` 相同；必须搭配 `source.click` 或 `source.thenClick`，与兼容的 `source.hashClick` 互斥 |
-| `checksum.fileMatch` | 无；选用时须非空 | 仅 `json` / `yaml` 主包：字符串，去首尾空白后非空时必须配非空 `itemsKey`，与非空 `checksum.file` / `checksum.fileKey` 互斥；在选中父发布的同一子文件集合中，用本项 `urlKey` 取得地址并按通用文件名规则选择唯一校验文件；无匹配或多匹配报错。可配 `checksum.format`，默认 `sha256sums`；不能与其它摘要来源同写 |
-| `match` | 不过滤 | 对象，按文件项字段路径比较期望文本，所有条件都必须满足，不使用通用匹配规则。JSON / YAML 仅主包可用，比较不区分大小写；XML 主包与配套文件均可用，键为普通字段路径、值必须为字符串，去首尾空白后区分大小写比较，缺字段排除候选，多节点报错 |
+| `checksum.fileMatch` | 无；选用时须非空 | 仅 `json` / `yaml` 主包：字符串，去首尾空白后非空时必须配非空 `itemsKey`，与非空 `checksum.file` / `checksum.fileKey` 互斥；在选中父发布的同一子文件集合中，用本项 `urlKey` 取得地址并按完整地址或文件名选择唯一校验文件；无匹配或多匹配报错。可配 `checksum.format`，默认 `sha256sums`；不能与其它摘要来源同写 |
+| `match` | 不过滤 | 对象，按文件项字段路径比较期望文本，所有条件都必须满足，不使用通用匹配规则。JSON / YAML 仅主包可用，去首尾空白后比较，不区分大小写；XML 主包与配套文件均可用，键为普通字段路径、值必须为字符串，去首尾空白后区分大小写比较，缺字段排除候选，多节点报错 |
 | `refresh` | 未声明 | 先按文件自己的版本复用；显式 `auto` 则执行摘要 / HTTP 新鲜度判定，两者不等价，见下方枚举 |
 | `maxAgeHours` | `168` | `ttl` / `auto` 的 TTL 兜底；声明时必须为正整数，非法值报错 |
 | `compare` | `auto`（无摘要时比较最后修改时间 + 大小） | 远端文件的比对判据，见下方枚举；空值按 `auto`；无法识别的词报错 |
 | `versionListUrl` | 空 | 该配套文件独立去版本列表页找最新版（不跟随主包版本节奏）；只支持 `url` 模板定位的文件 |
 | `versionKind` | 空 = 用 `source.version.kind` | 配合 `versionListUrl` 收集候选；此时本文件或 source 层必须至少写一处。来源版本规则不允许 `kind` 时（如 XML 或 JSON / YAML 已使用 `version.key`），须在配套文件上显式填写 `versionKind` |
 | `versionFilter` | 空 | `versionListUrl` 的候选过滤，见[通用匹配规则](#通用匹配规则) |
-| `versionRewrite` | 空 | 只作用于该文件的地址模板展开与文件版本记录，不影响主包和其它文件 |
+| `versionRewrite` | 不改写 | 只作用于当前文件的模板展开，适用范围见「版本改写」 |
 
 `url`、`urlKey` 分别与 `file` 互斥；`url` 与 `urlKey` 也互斥，同时写会报错。**例外是 json / yaml 主包的 `urlKey` + `file`，这是允许且常用的组合**：前者定位接口字段，后者筛选候选条目。`urlKey` 只用于 `json` / `yaml` / `xml` 源；`urlXPath` 只用于 `xml` 源，并与同一文件的 `url` / `urlKey` / `file` 互斥。XML 的 `urlKey` 不能搭配 `file`。page 主包不能写 `url`，只能写 `file`；xml 主包必须写 `urlKey` 或 `urlXPath`；各来源具体必填组合见前文。
 
@@ -893,18 +930,25 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 | `re:<正则>` | 自定义正则提取，命名组 `h` 或第 1 捕获组 |
 | `page` | 仅适用于 `page` 源的主包。声明 `source.files[0].checksum.click` 时须搭配 `click` 或 `thenClick`。取址成功后按该配置点击并从可见文案读取唯一的 32 / 40 / 64 / 128 位十六进制摘要。校验优先采用按 `digest` 相同条目边界就近提取的摘要，提取失败时采用点击取得的摘要。未声明 `checksum.click` 时只做就近提取。不能与 `checksum.value` 同写 |
 
-如果校验文件列出了多个安装包，请按文件名查找。例如，一份 SHA-256 文件里写了多个文件名，就用 `sha256sums`。
+如果校验文件列出了多个安装包，请按文件名查找。例如，SHA-256 文件中有多项时使用 `sha256sums`。默认按本地保存名匹配，启用 `thenPasteUrl` 的主包按中转页链接中的源文件名匹配。
 
-未显式声明 `refresh`，且 `compare` 也未声明或为默认 `auto` 时，安装与仅下载操作均优先比较远端版本和该文件缓存记录的 `sourceVersion`：版本相同复用，版本不同重取，不受地址或 HTTP 校验器漂移影响。只有**这个文件自己的版本**参与该判定：主包使用上游明确提供的版本，从包内取版时留空；配套文件仅当声明 `versionListUrl` 并独立解析出版本时才有，其余跟随主包版本的配套文件不记录也不比较版本。两侧任一版本缺失、或版本仅来自尚未确认新鲜度的缓存包时，继续按地址、摘要与新鲜度规则判定；地址按完整字符串区分大小写比较，包括路径与查询参数。`page` 的 `click` 或 `thenClick` 得到的主包地址变化时，同源同名缓存按清单摘要或 `compare` 判据确认。确认无变化时复用缓存，确认有变化或无法确认时重新取包。声明的摘要仍须满足校验规则；显式比较项不会被同版本快捷命中绕过。 联网制作完整套件时，同版本文件也会核对清单声明的远端判据。未声明摘要且无法核对时会重新下载。
+### 缓存复用与重新下载
 
-`refresh` 的全部取值（大小写、`-` 与 `_` 不敏感；空值或无法识别的值报错）：
+安装和仅下载共用以下规则。已有同名缓存时，先检查来源。切换软件源或切换 `thenPasteUrl` 模式后，已知来源不同的文件必须按当前声明独立校验，缺少摘要时需重新取包。
+
+- 未声明 `refresh` 且 `compare` 为默认值时，优先比较此文件的上游版本与缓存的 `sourceVersion`。不同则重取，相同则忽略地址和 HTTP 校验器的变化。已声明的摘要仍需校验。`checksum.header` 直接使用解析时取得的摘要和显式比较项，不因版本或地址变化单独触发重取。
+- 主包记录来源明确提供的版本，包内取版时留空。配套文件仅在通过 `versionListUrl` 独立取版时记录自身版本。缺少可比较的版本时，继续按地址、摘要和新鲜度判定。
+- 地址按完整字符串区分大小写比较，包括路径和查询参数。地址变化通常需要重取。`click` / `thenClick` 取得的主包地址变化时，同源同名文件可按摘要或远端判据确认。启用 `thenPasteUrl` 且已声明摘要时，中转页地址变化本身不会触发重取。
+- 联网制作完整套件时，同版本也要核对远端判据。无法确认时重新取包。手动粘贴模式下，未声明摘要且采用默认版本优先规则的主包可按同一来源的明确版本复用。
+
+显式设置 `refresh` 会关闭版本优先判定。以下取值控制**没有声明摘要**时的联网缓存策略，忽略大小写、空格、`-` 和 `_`。空值或无法识别的值会报错。有摘要时优先校验，`always` 也不会强制重取已经通过校验的文件，`ifMissing` 也不能跳过校验。
 
 | 取值 | 行为 |
 |---|---|
-| `auto` | 有摘要按摘要比对；无摘要时联网确认一次（`compare` 判据）；都拿不到时退到 TTL 兜底 |
+| `auto` | 按 `compare` 联网确认，无法确认时，若上次确认仍在 `maxAgeHours` 内则提示并复用，否则重取 |
 | `always` | 每次都重新下载 |
 | `ifMissing` | 地址与缓存记录一致且文件存在时复用，不做新鲜度确认 |
-| `check` | 必须靠校验器 / 摘要确认；拿不到校验信息就重取，不做 TTL 兜底 |
+| `check` | 必须取得可比较的远端信息，无法确认时重取，不按缓存有效期复用 |
 | `ttl` | 距上次确认未超 `maxAgeHours` 则命中，否则联网确认一次 |
 
 `compare` 的全部取值（大小写、`-` 与 `_` 不敏感；可用 `,` / `;` / `|` / 空白分隔组合，只比列出的项）：
@@ -915,9 +959,13 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 | `size` | 只比文件大小——主机 `Last-Modified` 也会漂移时用（如 `dl.google.com`） |
 | `etag` | 比 `ETag`；需要按主机提供的实体标识判断时显式写 |
 | `lastModified` | 比 `Last-Modified`；别名 `lm` |
-| `checksum` | 强制重取远端校验文件（`checksum.file`）并与本地比对的判据；别名 `hash` / `fingerprint`。即使校验文件地址固定、服务器未提供其它可比对信息，也能通过新摘要发现变化。该文件未声明 `checksum.value` / `checksum.file` 时忽略这一项并提示 |
+| `checksum` | 别名 `hash` / `fingerprint`。使用外部校验文件时强制重取它并与本地摘要比对。直接提供或解析出的摘要按已有值校验。没有声明任何摘要时，`--verbose` 会提示缺少校验信息 |
 
-组合示例：`"compare": "lastModified,size"` 选择与无摘要时 `auto` 相同的字段，但显式写法要求执行比较；`"compare": "etag,size"` 选择 ETag 与大小。声明 `checksum.value` / `checksum.file` 时仍先校验摘要：默认 `auto` 在摘要一致后直接复用，显式 HTTP 判据则继续组合比较，即使包内取版主包在上次刷新时已确认为未变；`checksum.file` 默认可复用与当前声明指纹匹配的缓存期望摘要，显式 `checksum` 每次联网比较都重新读取校验文件。重新下载软件包时，重新获取已声明的外部校验文件，并以本次取得的摘要验证新包。能够取得的判据中任一变化即重取，一个都无法比较时按 `refresh` 的失败/TTL 策略处理，未成功确认不会刷新确认时间。任一无法识别的词都会使条目解析失败，不丢弃拼错的比较条件。
+`"compare": "lastModified,size"` 选择与无摘要时 `auto` 相同的字段，但会关闭版本优先判定。`"compare": "etag,size"` 选择 ETag 与大小。`auto` 请单独使用。
+
+声明摘要时先校验摘要。默认 `auto` 在摘要一致后直接复用，显式 HTTP 判据则继续比较。可用判据中任一发生变化即重取。普通下载地址无法提供其它可比较信息、但摘要已通过时仍可复用。启用 `thenPasteUrl` 的主包无法提供 HTTP 文件信息，只要需要比较这些信息就会重新取包，建议使用默认值或单独指定 `checksum`。
+
+外部校验文件的期望摘要在声明指纹匹配时可复用。显式指定 `checksum`、联网制作完整套件或重新下载软件包时，会重新读取校验文件。无法识别的比较项会使条目解析失败。
 
 安装包下载后，`winst.json` 同时保存远端期望摘要 `expectedHash` 和本地计算摘要 `hashes` / `manifestHashes`。离线时可复用同一软件源下与当前声明指纹匹配的远端期望摘要。已有缓存文件记录缺少来源名或来源名为空白时，按官方源 `dsx42/winst-manifest` 处理。检查安装包时，如果以前用同一种方法算过，winst 会直接使用保存的结果。手动替换了安装包，也要更新或清除它的缓存记录。在线发现不一致则重新下载，离线则保留原文件并报错；缺少匹配的远端期望摘要时需联网补取，离线明确报错。新下载的文件在写入缓存前按声明校验。
 
@@ -934,11 +982,13 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 | `timeoutSec` | `600` | 超时秒数。取值为正整数，最长等待 `2147483` 秒。超时按进程树结束并判为该步失败 |
 | `requireAdmin` | `false` | 为真时先检查当前进程是否管理员，不是则明确报错、不执行 |
 
-`postInstall` 的退出码不是 `0` / `1641` / `3010` 即安装失败（后两者表示已发起重启 / 需重启才能完成）。`uninstall.commands` 在**删目录 / 跑官方卸载器之前**执行（如 `regsvr32 /u` 注销滤镜时文件还在原地），失败即中止卸载，`--force` 跳过。
+`postInstall` 和 `uninstall.commands` 都接受退出码 `0`、`1641` 和 `3010`。后两者表示已发起重启或需重启才能完成。其它退出码或无法读取退出码均视为失败。`uninstall.commands` 在删目录或运行官方卸载器前执行，失败即中止卸载，`--force` 跳过这些命令。
 
 ## 更新后恢复软件包（`restoreOnUpdate`）
 
-仅 `portable` 可用。省略此对象即不采集、不恢复。启用时须同时提供 `list` 和 `install` 两个命令对象。更新或重装前，winst 用旧版程序执行 `list`。主程序落位、普通 `postInstall` 成功后，winst 按 `install` 的规则恢复软件包，再执行 `list` 核对版本。首次安装与空集合会跳过恢复。执行时机和失败处理见[安装流程](install-flows.md#5-安装后命令)。
+仅 `portable` 可用。省略此对象即不采集、不恢复。启用时须同时提供 `list` 和 `install` 两个命令对象。更新或重装前，winst 用旧版程序执行 `list`。没有台账但旧目录里仍有主程序时也会采集。若采集到待恢复项，`--offline` 会在替换旧目录前停止更新。
+
+主程序落位、普通 `postInstall` 成功后，winst 按 `install` 的规则恢复软件包，再执行 `list` 核对版本。没有旧安装或待恢复项时跳过恢复。执行时机和失败处理见[安装流程](install-flows.md#5-安装后命令)。
 
 `list` 和 `install` 都支持[命令条目](#命令条目)的 `exe`（必填）、`args`（默认空）、`timeoutSec`（默认 `600` 秒，按每次调用计算）、`requireAdmin`（默认 `false`）。查询与恢复命令都要求退出码为 `0`。相对 `exe` 路径必须位于当前安装目录下，不能使用 `..` 或通配符。`args` 需要引号时由作者加上，双引号须成对闭合。
 
@@ -959,7 +1009,7 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `type` | `missing` | `missing` 只安装缺失的包。已有同名包即使版本不同也保留。`all` 跳过已有项查询，对采集到的全部项目执行命令。是否强制重装取决于命令参数 |
-| `version` | `last` | `last` 由命令选择最新版。`original` 指定采集到的版本，复查时要求版本相同，不自动改装最新版 |
+| `version` | `last` | `last` 由命令选择最新版。`original` 指定采集到的版本，要求实际恢复的软件包版本文本与原值完全相同，不自动改装最新版。`missing` 跳过的已有包无需匹配原版本 |
 | `append` | `{}` | 追加参数规则。winst 把每个生成的值作为独立参数追加到 `args` 末尾，空集合不启动命令 |
 | `append.lastSuffix` | 空字符串 | 仅 `last` 使用，拼接名称和后缀，例如 `tool` 加 `@latest` |
 | `append.versionSeparator` | 无 | 仅 `original` 使用且须显式提供非空字符串，按名称、分隔符、原版本拼接，例如 `tool==1.2.3` |
@@ -1036,7 +1086,7 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 
 | `method` | 版本来源 | 该方式用到的字段 | 说明 |
 |---|---|---|---|
-| `none`（默认，`installer` 除外） | 不检测 | — | 每次都按未安装处理 |
+| `none`（默认，`installer` 除外） | 不检测 | — | 显式 `install` 不会因检测到同版而跳过。`update` 仍可利用台账中的版本判断是否有更新 |
 | `registry` | 系统卸载记录（HKLM / HKCU 的 `Uninstall` 键） | `name` | `installer` 未声明 `detect` 时的默认值，`name` 自动生成为 `*<name>*` |
 | `fileVersion` | 文件的版本资源 | `pathGlob` | 取 `FileVersion` / `ProductVersion`；无有效字符串且数值体全零时视为没有版本资源，明确声明的零版本仍有效；字符串与数值体不一致时以数值体为准（除非字符串是它的数字前缀） |
 | `markerFile` | 标记文件的内容 | `pathGlob` | 文件内容常就是版本号本身 |
@@ -1052,13 +1102,13 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 |---|---|---|---|
 | `method` | 见条目字段表 | `none` / `registry` / `fileVersion` / `markerFile` / `jsonFile` / `appx` / `cliVersion` | 全部 |
 | `name` | `registry` 未写时按 `*<name>*` 推导；`appx` 无默认 | `registry` 比 `DisplayName`，`appx` 比包名；写法见[通用匹配规则](#通用匹配规则)；`appx` 检测只接受单条字符串规则 | `registry` / `appx` 读版本；其它 installer 检测方式可用于系统身份定位 |
-| `pathGlob` | `fileVersion` 缺省时取安装后的主程序；其它方式无默认 | 文件定位通配（支持 `{installDir}` / `{installRoot}`）；相对路径以安装目录为根，不依赖当前工作目录，拒绝 `..` 越界；缺少安装目录时明确报错；`file` 使用主包落位名，匹配的 `postInstallCopy` 移动规则改名后使用完整目标相对路径；无主程序可推导时报错。命中多个时逐个读取、取版本最高的那个（其余记为旧版本） | `fileVersion` / `markerFile` / `jsonFile` |
+| `pathGlob` | `fileVersion` 缺省时取安装后的主程序；其它方式无默认 | 文件定位通配（支持 `{installDir}` / `{installRoot}`）；相对路径以安装目录为根，不依赖当前工作目录，拒绝 `..` 越界；缺少安装目录时明确报错；`file` 使用主包落位名，匹配的 `postInstallCopy` 移动规则改名后使用完整目标相对路径；无主程序可推导时报错。命中多个时逐个读取，取版本最高的那个 | `fileVersion` / `markerFile` / `jsonFile` |
 | `jsonKey` | 空 | JSON 里的版本字段名（支持点分嵌套） | `jsonFile` |
 | `exe` | `mainExe` | 要运行的程序（相对安装目录或绝对路径） | `cliVersion` |
 | `versionArgs` | 空或未写时 = `-v` | 取版本时传给程序的完整参数模板（如 `--version` 或 `--config "a b"`）；允许配对双引号，拒绝控制字符及未闭合双引号 | `cliVersion` |
-| `versionKind` | 空 | 从原始文本里识别版本的识别器 | 全部 |
-| `versionBetween` | `[]` | 用两个标记截取版本 | 全部 |
-| `versionRewrite` | 空 | 归一化检测结果 | 全部 |
+| `versionKind` | 空 | 从原始文本里识别版本的识别器 | 除 `none` 外全部 |
+| `versionBetween` | `[]` | 按前缀和可选后缀截取版本 | 除 `none` 外全部 |
+| `versionRewrite` | 空 | 归一化检测结果 | 除 `none` 外全部 |
 
 约束：
 
@@ -1068,7 +1118,7 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 - `detect.name` 与 `detect.versionKind` 会在清单解析期编译校验，写错即条目解析失败
 - 未声明 `versionKind` / `versionBetween` 时，原始文本整体像单行版本号就原样采用；否则按 `semver` → `date` → `digits` 找第一个像版本号的内容。`markerFile` 即使声明了识别规则但未命中，也执行这个兜底；其它方式不兜底。
 - `cliVersion` 在一个独立隐藏进程里运行，`stdin` 立即关闭；先读 `stdout`，未识别再读 `stderr`，直接写控制台而不走重定向的输出拿不到。运行超时固定 10 秒，会连同子进程一起结束。
-- 同一软件在本机装过多份时，`registry` / `fileVersion` / `markerFile` / `jsonFile` 读出全部命中版本，以最高版本作为本机版本，其余记为旧版本；`registry` 同时命中外层引导包与内层 MSI 时只采用外层引导包的 `DisplayVersion`；`appx` 只取版本最高的包。详见 `docs\install-flows.md` 的「版本检测」。
+- `registry` / `fileVersion` / `markerFile` / `jsonFile` 以最高检出版本作为本机版本。只有严格较低且未被识别为另一产品的版本才记为旧版本。`registry` 同时命中非 MSI 和 MSI 记录时只用非 MSI 记录取版。`appx` 只取版本最高的包。详见[版本检测](install-flows.md#版本检测)。
 - 安装 / 更新对 `registry` / `appx` 按当前名称规则查询系统记录：完整查询成功但没有匹配时，不采用旧台账版本阻止安装；版本可读时，更新比较使用本次检测值。身份命中但版本不可读时，更新比较保留有效台账版本；台账也没有有效版本时，普通更新跳过并提示，显式 `--force` 可继续，检查模式列为「无法比较」。权限或枚举失败会明确提示并中止该软件的安装 / 更新，不按未安装处理；实际更新计为失败并返回退出码 `3`，检查模式列为「无法比较」。
 - 更新检查在本机版本未知时按当前 `registry` / `appx` 检测定义重新识别并更正台账。`source.version.from: "package"` 的主包经文件比对确认未变、缓存包版本已知时，以缓存包版本为目标。本机版本较低时可更新，同版时跳过主包，较高时保留本机版本。远端主包已变化时，检查将该软件列为可更新，并提示版本待确认。执行更新时下载主包、读取版本，再按版本比较结果决定是否安装。文件比对无结论，或主包未变但缺少可比较版本时，检查提示待确认。`--force` 允许重装。
 
@@ -1097,7 +1147,7 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 |---|---|---|
 | `commands` | `[]` | 卸载命令（结构同「命令条目」）；在删目录 / 跑官方卸载器之前执行，失败即中止，`--force` 跳过 |
 | `name` | 未写时 = `detect.name` | `appx` 卸载时的包名规则，见[通用匹配规则](#通用匹配规则)；可为字符串或字符串数组，逐条展开 `{version}` / `{versionMajor}` / `{versionMinor}` 后编译，命中任意一条即纳入卸载范围；仅卸载应用包时读取 |
-| `args` | 空 | 仅 `installer` 的注册表卸载：追加到官方卸载命令后的参数；应用包卸载不使用它。与根级 `uninstallArgs` 互斥 |
+| `args` | 空 | 仅 `installer` 的注册表卸载。追加到官方卸载命令后，支持版本占位符，参数中的 `%VAR%` 交给卸载器处理。应用包卸载不使用它。与根级 `uninstallArgs` 互斥 |
 
 例如已确认官方卸载器支持 `/S` 参数时，在条目里写：
 
@@ -1134,15 +1184,15 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 
 卸载与安装后旧包清理共用这组范围；完整卸载会处理所有匹配包，旧包清理仅移除版本低于本次检出版本的匹配包。包的系列和通道归属由名称规则确定，不能依靠内部版本号大小推断。
 
-调整清单卸载范围后，已有台账仍优先使用原卸载快照。先用 `winst info WindowsAppRuntime --force` 定向重新解析该条目，再运行 `winst repair --offline`，使用现有解析锁扫描而不重新刷新其它软件；扫描完整查询成功并确认当前产品身份后，才尝试同步台账快照中的名称规则；已有卸载方式与当前清单不同时保留原规则。应用包还要求解析锁版本与本机检出版本的文本完全一致（包括末尾的 `.0`），否则保留原规则并提示，避免把新版本已展开的名称写入旧版本台账。应在卸载前核对确认页展示的范围。
+调整清单卸载范围后，已有台账仍优先使用原卸载快照。先用 `winst info WindowsAppRuntime --force` 定向重新解析该条目，再运行 `winst repair --offline`，使用现有解析锁扫描而不重新刷新其它软件；扫描来源与台账登记来源一致、系统记录完整查询成功并确认产品身份和版本后，才尝试同步台账快照中的名称规则。已有卸载方式与当前清单不同时保留原规则。应用包还要求解析锁版本与本机检出版本的文本完全一致（包括末尾的 `.0`），否则保留原规则并提示，避免把新版本已展开的名称写入旧版本台账。应在卸载前核对确认页展示的范围。
 
-卸载方式由 winst 根据 `type` 与主包扩展名自动判定，清单不能直接指定。内部方法名（仅出现在详情页与排错信息里）：
+卸载方式由 `type`、主包扩展名和 `detect.method` 决定，清单不能直接指定内部方法名。
 
 | 内部方法 | 触发条件 |
 |---|---|
 | `portable-dir` | `portable` / `file` 条目：删安装目录 + 回收系统项 |
 | `registry` | `installer` 条目：实时回读注册表并运行官方卸载器 |
-| `appx` | 主包是应用包，或 `detect.method` 为 `appx`：从系统应用包记录移除 |
+| `appx` | `installer` 的主包是应用包，或该类型的 `detect.method` 为 `appx`，卸载时从系统应用包记录移除 |
 | `clean-cache` | `download` 条目：删除已下载的软件包 |
 | `record-only` | 不是 winst 安装、且软件源里没有卸载定义：只移除安装记录 |
 
@@ -1175,7 +1225,7 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 | `file` | 否 | 按文件名通配选择本条目声明的主包或附件。命中多个时按文件名排序取首个。省略或没有匹配时使用主包。选中文件缺失时需要取包，离线取包失败时报告缺包 |
 | `inner` | 否 | 外层包里需要先取出的内层压缩包（取第一个命中） |
 | `versionKind` | 否 | 从命中条目文件名识别版本的识别器 |
-| `versionBetween` | 否 | 用两个标记截取版本 |
+| `versionBetween` | 否 | 按前缀和可选后缀截取版本 |
 
 - 只接受上表五个键；写了别的会报错并列出可用键
 - `versionKind` 必须是 `semver` / `date` / `digits` 之一
@@ -1197,12 +1247,12 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 ## 源刷新与解析锁
 
 - `winst manifest update` 和菜单中的整源刷新会解析所选源的全部条目。结果存入源元数据的 `apps` 字段。远程源写入 `<pkgDir>\manifests\remote\<源名键>.meta.json`，本地源写入 `<pkgDir>\manifests\local.meta.json`。预览模式只显示结果。
-- `install` / `download` 优先复用锁里的结果，锁未命中才在运行时重新解析
+- `install` / `download` 在联网时按目标 id 刷新缺失或过期的条目，再从解析锁读取安装计划。`--offline` / `--dry-run` 跳过自动刷新。
 - `winst info <id> --force` 和详情页的 `s` 强制刷新指定 id。按目标检查更新或展示条目时可按 id 刷新，沿用其它条目的已有结果，移除已从源中删除的条目。无指定 id 的列表按有效期刷新，解析过期条目时也补齐新条目。
 - 关键字搜索先查解析锁。零命中时会再读一遍各源的清单正文（本地清单文件 / 远程正文缓存，这一步只读本地文件、不联网），按同样的 id / `name` / `description` 子串规则查找；命中就解析这些条目（远程源此时才联网重新取清单）并写回解析锁后重新搜索，最终仍无结果时统一提示「没有找到」——正文里没有、命中的条目解析失败，是同一句提示。正文缓存不存在（从未成功刷新过）的源无从核对；`--offline` / `--dry-run` 跳过这一步
 - 每条记录带 `resolvedAt`，用于判断展示用的版本信息是否过期（`manifestTTLHours`）
-- 单个条目解析失败时，有上次成功结果就沿用并记录本次失败原因，否则保存 `ok: false` 和 `error`。其它条目继续解析。
-- 刷新时用 HEAD 探测下载地址。`404` / `410` 表示文件缺失，按对应来源的回退规则尝试下一候选或报错。带 `Cf-Mitigated: challenge` 的响应、网络错误和 `405` 表示无法确认。`skipExistsCheck: true` 可跳过地址可用性探测。
+- 单个条目解析失败时，有上次成功结果则沿用并记录 `lastResolveError`，同时更新 `resolvedAt`。没有可用旧结果则保存 `ok: false` 和 `error`。其它条目继续解析。
+- 刷新时按来源规则用 HEAD 探测下载地址。`404` / `410` 通常表示文件缺失，按相应来源的规则尝试下一候选或报错。带 `Cf-Mitigated: challenge` 的拦截响应、网络错误和 `405` 表示无法确认。`skipExistsCheck: true` 只跳过文件存在性探测，读取版本或摘要所需的请求仍会执行。启用 `thenPasteUrl` 的主包始终跳过中转页探测。
 - HTTP 请求缓存按方法、URL 和请求头区分，有效期为 10 分钟，进程退出即失效。下载地址探测与文件响应头读取还按代理尝试序列区分，同一次请求的成功响应可以复用。下载地址探测结果另按最终地址校验条件区分。
 
 ## 依赖与分组
@@ -1215,13 +1265,13 @@ JSON / YAML 的 `match` 按不区分大小写的完整文本比较；XML 的 `ma
 
 ## winst 内置使用的条目 id
 
-只有三个 id 被 winst 自己识别（写死在代码里），它们必须在软件源里存在、且保持这个 id：
+下列 id 用于自动安装和更新 winst 自身或引擎。提供相应功能的软件源需要保留这些 id。
 
 | id | 用途 | 何时自动安装 |
 |---|---|---|
-| `winst` | winst 自身（`type: portable`，主程序 `winst.cmd`） | 安装任意其它软件前（`Confirm-WinstSelf`）；已装则检查并应用更新 |
+| `winst` | winst 自身（`type: portable`，主程序 `winst.cmd`） | 通过安装入口处理其它软件时，`Confirm-WinstSelf` 在当前进程中检查一次。缺失时尝试安装，已安装时检查更新，预览跳过 |
 | `7-Zip-CLI` | 解压引擎，专用目录只落地 `7z.exe` + `7z.dll`；首次引导解压失败时借助系统 7-Zip 解包，缺失则以 `/S` 静默安装；更新时使用旧引擎解包 | 每次解压前（`Confirm-WinstExtractEngine`） |
-| `FluxDown-CLI` | 下载引擎（`fluxdown.exe`） | 每次下载前（`Confirm-WinstDownloadEngine`） |
+| `FluxDown-CLI` | 独立下载引擎（`fluxdown.exe`） | 优先使用本机 FluxDown 服务。服务未接单且缺少独立 CLI 时，`Confirm-WinstDownloadEngine` 尝试引导安装。已有 CLI 时可在下载前检查更新 |
 
 这些 id 的引导流程由 winst 内置识别，其它条目按普通软件处理。引擎使用独立目录；离线时缺失引擎不会自动安装。引导的执行顺序、包内文件选择、系统 7-Zip 安装与保留行为见 [下载与解压引擎](install-flows.md#下载与解压引擎)；自身安装见 [winst 自身的安装与更新](install-flows.md#winst-自身的安装与更新)。
 

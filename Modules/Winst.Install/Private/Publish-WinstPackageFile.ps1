@@ -6,10 +6,12 @@ function Publish-WinstPackageFile {
         校验下载文件，保留完成记录，移动成功后交给调用方登记缓存。
     #>
     param($Context, $FilePlan, $Plan, [string]$SourceName, $Download, $Expected,
-        [string]$Url, [string]$DestDir, [switch]$Recover, [switch]$Offline)
+        [string]$DestDir, [switch]$Recover, [switch]$Offline)
 
     $name = $FilePlan['Name']
     $target = $FilePlan['Target']
+    # 发布使用解析声明中的地址，临时直链只交给下载引擎。
+    $url = Get-EntryString $FilePlan['Decl'] 'url'
     $path = $Download.Path
     Assert-WinstSafeWritePath -Path $path
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('找不到下载文件：' + $path) }
@@ -31,8 +33,9 @@ function Publish-WinstPackageFile {
     }
     if (-not $record) {
         $record = @{ mode = 'local'; workId = (Split-Path -Leaf $Download.WorkDir); version = (Get-EntryString $FilePlan.Decl 'version')
-            urlFingerprint = (Get-WinstDownloadFingerprint -Text $Url); hash = $Expected.Hash; sourceName = $SourceName; packageVersion = [string]$Plan.version }
+            urlFingerprint = (Get-WinstDownloadFingerprint -Text $url); hash = $Expected.Hash; sourceName = $SourceName; packageVersion = [string]$Plan.version }
     }
+    if (Get-EntryBool $FilePlan['Decl'] 'thenPasteUrl') { $record['thenPasteUrl'] = $true }
     if (-not $verified) {
         $record['actualName'] = Split-Path -Leaf $path
         $record['verified'] = $check.IndexHash
@@ -40,7 +43,7 @@ function Publish-WinstPackageFile {
             $record['hashFile'] = $Expected.HashFile
             $record['hashFrom'] = $Expected.HashFrom
             $record['checksumFingerprint'] = Get-WinstChecksumDeclarationFingerprint -FileName $name -HashFile $Expected.HashFile `
-                -HashFrom $Expected.HashFrom -FileUrl $Url -FileVersion $FilePlan.FileVersion
+                -HashFrom $Expected.HashFrom -FileUrl $url -FileVersion $FilePlan.FileVersion
         }
         Set-WinstDownloadTaskRecord -DestDir $DestDir -FileName $name -Record $record
     }
@@ -60,15 +63,15 @@ function Publish-WinstPackageFile {
                 Error = ('{0} 已下完，移动失败：{1}。文件保留在 {2}' -f $name, $_.Exception.Message, $path) }
         }
     }
-    if ($FilePlan['Url'] -cne $Url) {
+    if ($FilePlan['Url'] -cne $url) {
         $FilePlan['CheckedAt'] = ''
         $FilePlan['ValidatorETag'] = ''
         $FilePlan['ValidatorLastModified'] = ''
     }
     if (-not $Offline -and -not $FilePlan['CheckedAt']) {
-        Set-WinstFilePlanValidators -Plan $FilePlan -Context $Context -Uri $Url -RequireFields
+        Set-WinstFilePlanValidators -Plan $FilePlan -Context $Context -Uri $url -RequireFields
     }
-    $FilePlan['Url'] = $Url
+    $FilePlan['Url'] = $url
     Set-WinstFilePlanIntegrityFromCheck -FilePlan $FilePlan -Check $check
     return @{ Ok = $true; Download = $Download }
 }

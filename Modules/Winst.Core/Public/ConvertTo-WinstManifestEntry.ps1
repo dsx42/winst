@@ -28,7 +28,7 @@ function ConvertTo-WinstManifestEntry {
 
     $sourceFields = @('kind', 'repo', 'releaseTag', 'latestOnly', 'files', 'url', 'pageUrl', 'indexUrl',
         'apiUrl', 'baseUrl', 'itemsKey', 'itemsXPath', 'match', 'follow', 'fetchWith', 'skipExistsCheck',
-        'link', 'click', 'thenLink', 'thenClick', 'hashClick', 'version', 'versionFrom', 'versionUrl',
+        'link', 'click', 'thenLink', 'thenClick', 'thenPasteUrl', 'hashClick', 'version', 'versionFrom', 'versionUrl',
         'versionHeader', 'versionKey', 'versionXPath', 'versionKind', 'versionBetween', 'versionFilter',
         'sort', 'versionRewrite', 'packageVersion')
     $sourceStrings = @('kind', 'repo', 'releaseTag', 'url', 'pageUrl', 'apiUrl', 'baseUrl', 'itemsKey', 'itemsXPath', 'fetchWith', 'versionFrom', 'versionUrl', 'versionHeader', 'versionXPath', 'versionKind', 'versionFilter', 'sort')
@@ -133,7 +133,7 @@ function ConvertTo-WinstManifestEntry {
         indexUrl = @('listing'); apiUrl = @('json', 'yaml', 'xml'); baseUrl = @('xml')
         itemsKey = @('json', 'yaml', 'xml'); itemsXPath = @('xml'); match = @('xml'); follow = @('json', 'yaml')
         pageUrl = @('direct', 'page'); fetchWith = @('direct', 'page')
-        link = @('page'); click = @('page'); thenLink = @('page'); thenClick = @('page'); hashClick = @('page')
+        link = @('page'); click = @('page'); thenLink = @('page'); thenClick = @('page'); thenPasteUrl = @('page'); hashClick = @('page')
     }
     foreach ($key in $sourceKinds.Keys) {
         if ($source.Contains($key) -and $sourceKinds[$key] -notcontains $kind) { throw ('source.' + $key + ' 不适用于 ' + $kind + ' 来源') }
@@ -141,6 +141,15 @@ function ConvertTo-WinstManifestEntry {
     if ($kind -eq 'direct' -and $from -ne 'page' -and ($source.Contains('pageUrl') -or $source.Contains('fetchWith'))) { throw 'direct 的 pageUrl / fetchWith 必须配合页面版本读取方式' }
     if ($source.Contains('skipExistsCheck') -and $kind -eq 'magnet') { throw 'magnet 来源不支持 skipExistsCheck' }
     if ($source.Contains('fetchWith') -and @('iwr', 'browser') -notcontains $source['fetchWith']) { throw 'source.fetchWith 只能为 iwr / browser' }
+    if ($source.Contains('thenPasteUrl') -and $source['thenPasteUrl'] -isnot [bool]) {
+        throw 'source.thenPasteUrl 必须是 JSON 布尔值 true 或 false'
+    }
+    if ($source['thenPasteUrl']) {
+        if (-not $source.Contains('link')) { throw 'source.thenPasteUrl 必须搭配 source.link' }
+        foreach ($key in @('click', 'thenClick', 'thenLink', 'hashClick')) {
+            if ($source.Contains($key)) { throw ('source.thenPasteUrl 不能与 source.' + $key + ' 同时填写') }
+        }
+    }
     if ($source.Contains('follow')) {
         $fields = @('itemsKey', 'versionKey', 'versionFilter', 'sort', 'apiUrl', 'urlKey')
         $source['follow'] = Copy-WinstManifestFields -Value $source['follow'] -Label 'source.follow' -Fields $fields -Strings $fields
@@ -154,6 +163,7 @@ function ConvertTo-WinstManifestEntry {
         }
         if ($key -eq 'link') {
             if ($rules.Count -ne 1) { throw 'source.link 必须是一个条件对象' }
+            if (-not ($rules[0].Values -join '').Trim()) { throw 'source.link 至少要写一个条件（class / id / text / href）' }
             $source[$key] = $rules[0]
         } else { $source[$key] = $rules }
     }
@@ -221,6 +231,7 @@ function ConvertTo-WinstManifestEntry {
             }
             if ($checksum.Contains('click')) {
                 if ($index -ne 0 -or $kind -ne 'page' -or $checksum['format'] -ne 'page') { throw ($label + '.checksum.click 仅适用于 page 主包的页面摘要') }
+                if ($source['thenPasteUrl']) { throw 'source.thenPasteUrl 不能与主包 checksum.click 同时填写' }
                 if ($source.Contains('hashClick')) { throw 'checksum.click 不能与 source.hashClick 同时填写' }
                 $steps = @()
                 foreach ($step in @($checksum['click'])) {
@@ -243,6 +254,17 @@ function ConvertTo-WinstManifestEntry {
             $validKind = ($kind -eq 'xml' -and @('hashKey', 'hashXPath') -contains $key) -or
                 ($kind -in @('json', 'yaml') -and $index -eq 0 -and $key -ne 'hashXPath')
             if (-not $validKind) { throw ($label + '.' + $key + ' 不适用于当前来源或配套文件') }
+        }
+        if ($index -eq 0 -and $source['thenPasteUrl']) {
+            if ($file.Contains('hashHeader')) { throw 'source.thenPasteUrl 无法在解析时读取主包 checksum.header' }
+            if ($file.Contains('hashFile')) {
+                $hashFile = ([string]$file['hashFile']).Trim()
+                if ($hashFile -match '\{urlQuery:[^}]+\}') { throw 'source.thenPasteUrl 的主包 checksum.file 不能使用 {urlQuery:参数名}' }
+                $uri = $null
+                if (-not [Uri]::TryCreate($hashFile, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -notin @('http', 'https')) {
+                    throw 'source.thenPasteUrl 的主包 checksum.file 必须填写独立的绝对 HTTP(S) 地址'
+                }
+            }
         }
         if ($file.Contains('hashHeader') -and $kind -eq 'magnet') { throw 'magnet 来源不支持 checksum.header' }
         if ($file.Contains('hash')) {

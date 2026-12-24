@@ -17,7 +17,9 @@ function Invoke-WinstDownloadUpdates {
         [Parameter(Mandatory = $true)][hashtable]$Context,
         $Items,
         [switch]$Download,
-        [switch]$Retry
+        [switch]$Retry,
+        # 已下载包列表的批量更新静默取包，详情页主动下载或重试可交互。
+        [switch]$Batch
     )
 
     $targets = @($Items)
@@ -61,7 +63,8 @@ function Invoke-WinstDownloadUpdates {
         if ($downloadOnlyBatch) { $confirmPrompt = '  确认更新全部软件包？(y/N)' }
         else { $confirmPrompt = '  确认下载全部更新包？(y/N)' }
     }
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $options = Get-WinstState -Name WinstOptions
+    $yes = [bool]($options -and $options.Yes)
     if (-not $yes -and -not (Read-WinstConfirm -Prompt $confirmPrompt -Default 'n')) {
         Write-Host '  已取消。' -ForegroundColor DarkGray
         return
@@ -108,7 +111,7 @@ function Invoke-WinstDownloadUpdates {
                 $targetVersionText = '最新版'
             }
             Write-Host ('  —— {0} 更新{1}到 {2}（来自 {3}）——' -f $name, $packageNoun, $targetVersionText, [string]$chosen['Source']) -ForegroundColor Cyan
-            $one = Invoke-WinstAppInstall -Context $Context -Plan $chosen['Plan'] -SourceName ([string]$chosen['Source']) -DownloadOnly -RequireCurrent:$Retry -Quiet:(-not $Retry)
+            $one = Invoke-WinstAppInstall -Context $Context -Plan $chosen['Plan'] -SourceName ([string]$chosen['Source']) -DownloadOnly -RequireCurrent:$Retry -Quiet:$Batch
             if ($one.Ok) {
                 $downloaded++
                 if ($one.Message) { Write-Host ('  {0}' -f $one.Message) -ForegroundColor Green }
@@ -126,8 +129,9 @@ function Invoke-WinstDownloadUpdates {
     }
 
     Write-Host ''
+    $completedLabel = if ($options -and $options.DryRun) { '预览通过' } else { '已更新' }
     Write-WinstResultSummary -Result @{ Updated = $downloaded; Skipped = $skipped; Failed = $failed } -Fields @(
-        @{ Key = 'Updated'; Text = '已更新' },
+        @{ Key = 'Updated'; Text = $completedLabel },
         @{ Key = 'Skipped'; Text = '已跳过'; SkipZero = $true },
         @{ Key = 'Failed'; Text = '失败'; SkipZero = $true }
     )

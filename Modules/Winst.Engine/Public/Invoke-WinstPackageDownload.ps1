@@ -7,7 +7,8 @@ function Invoke-WinstPackageDownload {
     #>
     param([hashtable]$Context, [string]$Url, [string]$DestDir, [string]$FileName,
         [hashtable]$Headers, [string]$ProxyUrl, [string]$Version, [string]$SourceName, [string]$PackageVersion, [string]$ExpectedHash,
-        [switch]$Restart, [switch]$Bootstrap, [string]$SizeText = '大小未知', [switch]$Quiet)
+        [switch]$Restart, [switch]$Bootstrap, [string]$SizeText = '大小未知', [switch]$Quiet,
+        [scriptblock]$OnProgress, [string]$LandingUrl)
 
     $uri = $null
     if (-not [Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri) -or
@@ -24,7 +25,8 @@ function Invoke-WinstPackageDownload {
         Clear-WinstInstallDir -Dir $failedDir -AllowedRoot $DestDir -Strict
         $service = Invoke-WinstFluxServiceDownload -Url $Url -DestDir $DestDir -FileName $FileName `
             -Headers $Headers -ProxyUrl $ProxyUrl -Version $Version -ExpectedHash $ExpectedHash -Restart:$Restart `
-            -SourceName $SourceName -PackageVersion $PackageVersion -Config $Context.Config -SizeText $SizeText -Quiet:$Quiet
+            -SourceName $SourceName -PackageVersion $PackageVersion -Config $Context.Config -SizeText $SizeText -Quiet:$Quiet `
+            -OnProgress $OnProgress -LandingUrl $LandingUrl
         if (-not $service['FallbackReason']) { return $service }
 
         $exe = Get-WinstEngineExe -Context $Context -Id (Get-WinstDownloadEngineId)
@@ -40,12 +42,20 @@ function Invoke-WinstPackageDownload {
         if ($exe) {
             $mode = 'FluxDown 独立 CLI（{0}）' -f $service.FallbackReason
             Write-WinstDownloadStart $FileName $SizeText $mode -Quiet:$Quiet
-            $result = Invoke-WinstFluxDownDownload -Exe $exe -Url $Url -WorkDir $workDir -FileName $FileName -Headers $Headers -ProxyUrl $ProxyUrl
+            $result = Invoke-WinstFluxDownDownload -Exe $exe -Url $Url -WorkDir $workDir -FileName $FileName -Headers $Headers -ProxyUrl $ProxyUrl -OnProgress $OnProgress
         } else {
             Write-WinstDownloadStart $FileName $SizeText 'HTTP 引导下载' -Quiet:$Quiet
             $target = Join-WinstPath $workDir $FileName
-            $result = Save-WinstFileWithHttp -Uri $Url -OutFile $target -Headers $Headers -ProxyUrl $ProxyUrl
+            $result = Save-WinstFileWithHttp -Uri $Url -OutFile $target -Headers $Headers -ProxyUrl $ProxyUrl -OnProgress $OnProgress
             if ($result.Ok) { $result.Path = $target }
+            elseif ($LandingUrl -and $result.FailureKind -ne 'Disk') {
+                # WebException 可能包含完整请求地址。由上层按状态码给出重试提示。
+                $result.Error = switch ($result.FailureKind) {
+                    'Connect'     { '无法连接文件服务器' }
+                    'Interrupted' { '接收文件时断流' }
+                    default       { '引导下载失败，请检查直链和代理设置' }
+                }
+            }
         }
         $result.WorkDir = $workDir
         $result.FailedDir = $failedDir

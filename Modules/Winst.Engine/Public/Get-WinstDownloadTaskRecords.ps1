@@ -37,11 +37,12 @@ function Get-WinstDownloadTaskRecords {
             if (-not $legacyWorkId -and $current['workId']) { continue }
             if ($legacyWorkId -ne [string]$current['workId'] -or $old.address -cne $current['address'] -or
                     $old.computer -ne $current['computer'] -or (Get-EntryBool $old 'magnet') -ne (Get-EntryBool $current 'magnet') -or
+                    (Get-EntryBool $old 'thenPasteUrl') -ne (Get-EntryBool $current 'thenPasteUrl') -or
                     (Get-EntryString $old 'version') -cne (Get-EntryString $current 'version') -or
                     (Get-EntryString $old 'hash') -ne (Get-EntryString $current 'hash')) {
                 throw ('存在冲突的下载任务：' + $name)
             }
-            foreach ($key in @('taskId', 'request', 'urlFingerprint')) {
+            foreach ($key in @('taskId', 'request', 'urlFingerprint', 'transferFingerprint')) {
                 $value = Get-EntryString $old $key
                 if (-not $value) { continue }
                 if ($current[$key] -and $current[$key] -cne $value) {

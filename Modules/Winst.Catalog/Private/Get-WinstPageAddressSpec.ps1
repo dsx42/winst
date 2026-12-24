@@ -38,17 +38,6 @@ function Get-WinstPageAddressSpec {
     if ($null -eq $linkSpec -and $null -eq $clickSpec) {
         return @{ Error = '软件源里没有填写下载按钮的识别方式（source.link 或 source.click，可用 class / id / text / href）' }
     }
-    # 空规则（{} 或 href: ""）会让 Test-AnchorMatches 对**所有**锚点返回 true，进而把页面上第一个
-    # 链接当成下载地址：入口处直接拒绝，别让错误沉默地变成「下错文件」。
-    if ($null -ne $linkSpec) {
-        $hasCondition = $false
-        foreach ($key in @('class', 'id', 'text', 'href')) {
-            if ((Get-EntryString -Entry $linkSpec -Key $key).Trim()) { $hasCondition = $true; break }
-        }
-        if (-not $hasCondition) {
-            return @{ Error = 'source.link 至少要写一个条件（class / id / text / href），否则会命中页面上的第一个链接' }
-        }
-    }
     if ($null -ne $thenClickSpec -and $null -eq $linkSpec) {
         return @{ Error = 'source.thenClick 要和 source.link 搭配：link 在页面上找到中间页地址，thenClick 再用无头浏览器打开它、点按钮取真正的下载地址' }
     }

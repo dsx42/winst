@@ -7,7 +7,7 @@ function Get-WinstPageHashFromPage {
     .OUTPUTS
         [string] 摘要（未声明 / 无需提取时为空串）
     #>
-    param($Item, [string]$Html, [string]$Url, [string]$PageUrl, $Result, [string]$BrowserPageHash)
+    param($Item, [string]$Html, [string]$Url, [string]$PageUrl, $Result, [string]$BrowserPageHash, [string]$SourceFileName)
 
     # files[].hashFrom: "page" —— 优先按文件名在页面条目内就近提取（如 NTriver ISO 列表）；
     # 摘要随上游换包而变，写死进清单反而在下次更新后校验失败。
@@ -18,7 +18,7 @@ function Get-WinstPageHashFromPage {
         $Result.Error = 'files[0] 里 hash 与 hashFrom: "page" 只能写一个：hash 是写死的校验值，hashFrom: "page" 是从页面按文件名就近提取'
         return ''
     }
-    $pageHash = Get-WinstPageFileHash -Html $Html -Url $Url
+    $pageHash = Get-WinstPageFileHash -Html $Html -Url $Url -SourceFileName $SourceFileName
     $fromBrowserClick = -not $pageHash -and [bool]$BrowserPageHash
     if ($fromBrowserClick) { $pageHash = $BrowserPageHash }
     if (-not $pageHash) {

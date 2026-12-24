@@ -7,7 +7,7 @@ function Get-WinstAdjacentFileHash {
     .OUTPUTS
         @{ Ok; Hash; Error }；不同命中位置给出不同摘要时明确失败。
     #>
-    param([string]$Text, [string]$FileName)
+    param([string]$Text, [string]$FileName, [switch]$PreferSha256)
 
     $result = @{ Ok = $false; Hash = ''; Error = '' }
     $name = ([string]$FileName).Trim()
@@ -75,7 +75,12 @@ function Get-WinstAdjacentFileHash {
             $nextName = [IO.Path]::GetFileName($next.Value.Replace('/', '\'))
             if ($nextName -ine $name) { $window = $window.Substring(0, $next.Index); break }
         }
-        $digest = [regex]::Match($window, '(?i)(?<![0-9a-f])(?:[0-9a-f]{128}|[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})(?![0-9a-f])')
+        # 同一文件可能列出多种摘要，手动取址优先使用条目内的 SHA-256。
+        $digest = $null
+        if ($PreferSha256) { $digest = [regex]::Match($window, '(?i)(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])') }
+        if (-not $digest -or -not $digest.Success) {
+            $digest = [regex]::Match($window, '(?i)(?<![0-9a-f])(?:[0-9a-f]{128}|[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})(?![0-9a-f])')
+        }
         if ($digest.Success) { $null = $hashes.Add($digest.Value.ToLowerInvariant()) }
     }
     if ($hashes.Count -eq 1) { $result.Ok = $true; foreach ($hash in $hashes) { $result.Hash = $hash }; return $result }

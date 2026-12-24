@@ -37,5 +37,4 @@ function Add-WinstDependencyClosure {
     $State['Visiting'].Remove($Id)
     $State['Done'][$Id] = $true
     $State['Order'].Add($Id)
-    return
 }

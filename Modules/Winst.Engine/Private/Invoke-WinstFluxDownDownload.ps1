@@ -5,7 +5,7 @@ function Invoke-WinstFluxDownDownload {
     .SYNOPSIS
         在本进程外运行一次独立下载，使用自动分段。单文件的工作目录允许识别引擎改名的产物。
     #>
-    param([string]$Exe, [string]$Url, [string]$WorkDir, [string]$FileName, [hashtable]$Headers, [string]$ProxyUrl)
+    param([string]$Exe, [string]$Url, [string]$WorkDir, [string]$FileName, [hashtable]$Headers, [string]$ProxyUrl, [scriptblock]$OnProgress)
 
     $argsList = @('add', '--local', '-d', $workDir, '-o', $FileName)
     if ($ProxyUrl) { $argsList += @('--proxy', $ProxyUrl) }
@@ -21,13 +21,14 @@ function Invoke-WinstFluxDownDownload {
         Format-WinstCommandArgument -Value $value
     }
 
-    $run = Invoke-WinstCapturedCommand -FilePath $Exe -Arguments ($arguments -join ' ') -NoTimeout -TailOutput -MaxOutputChars 4096
+    $run = Invoke-WinstCapturedCommand -FilePath $Exe -Arguments ($arguments -join ' ') -NoTimeout -TailOutput -MaxOutputChars 4096 -OnProgress $OnProgress
     if (-not $run.Ok -or $null -eq $run.ExitCode) {
         return @{ Ok = $false; FailureKind = 'Other'; Error = ('下载引擎执行失败：' + $run.Error) }
     }
     if ($run.ExitCode -ne 0) {
         $message = ([string]$run.ErrText).Trim()
         if (-not $message) { $message = ([string]$run.Text).Trim() }
+        # 只沿用退出后的错误分类；预分配文件的长度不能作为传输进度。
         $partial = Get-Item -LiteralPath (Join-WinstPath $workDir ($FileName + '.fdownloading')) -ErrorAction SilentlyContinue
         $received = 0L
         if ($partial) { $received = $partial.Length }

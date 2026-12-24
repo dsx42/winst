@@ -17,7 +17,12 @@ function Write-WinstPlanDownloadStage {
         $fileName = Get-EntryString -Entry $file -Key 'name'
         if (-not $fileName) { $fileName = '(未命名)' }
         $downloadLines += ('{0}: {1}' -f $role, $fileName)
-        $downloadLines += ('下载地址: {0}' -f (Get-EntryString -Entry $file -Key 'url'))
+        $url = Get-EntryString $file 'url'
+        if (Get-EntryBool $file 'thenPasteUrl') {
+            $downloadLines += ('中转页: {0}（下载时需粘贴直链）' -f $url)
+        } else {
+            $downloadLines += ('下载地址: {0}' -f $url)
+        }
         $dest = Get-EntryString -Entry $file -Key 'dest'
         if ($dest -and -not $View.IsDownloadType) {
             $destFull = $dest

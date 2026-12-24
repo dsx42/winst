@@ -7,6 +7,7 @@ function Set-WinstFilePlanValidators {
     #>
     param($Plan, [hashtable]$Context, [string]$Uri, [switch]$RequireFields)
 
+    if (Get-EntryBool $Plan['Decl'] 'thenPasteUrl') { return }
     $validators = Get-WinstRemoteValidators -Context $Context -Uri $Uri
     if (-not $validators.Ok) { return }
     # 首次下载建基线时要求至少取到一项；FreshMain 口径只要求 Ok（与拆分前一致）

@@ -26,7 +26,8 @@ function Invoke-WinstInstallCommand {
     $forceSystemItems = $false
     $sourceName = ''
     $fromPath = ''
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $options = Get-WinstState -Name WinstOptions
+    $yes = [bool]($options -and $options.Yes)
 
     for ($i = 0; $i -lt $Arguments.Count; $i++) {
         $text = $Arguments[$i]
@@ -229,8 +230,12 @@ function Invoke-WinstInstallCommand {
     }
 
     Write-Host ''
-    $summaryParts = @(('成功 {0}' -f $okCount))
-    if ($downloadOkCount -gt 0) { $summaryParts += ('其中已下载软件包 {0}' -f $downloadOkCount) }
+    if ($options -and $options.DryRun) {
+        $summaryParts = @(('预览通过 {0}' -f $okCount))
+    } else {
+        $summaryParts = @(('成功 {0}' -f $okCount))
+        if ($downloadOkCount -gt 0) { $summaryParts += ('其中已下载软件包 {0}' -f $downloadOkCount) }
+    }
     $summaryParts += @(('跳过 {0}' -f $skipCount), ('失败 {0}' -f $failCount))
     Write-Host ('  汇总: {0}' -f ($summaryParts -join ' / ')) -ForegroundColor $(if ($failCount -gt 0) { 'Yellow' } else { 'Gray' })
     foreach ($note in @($failureNotes)) {

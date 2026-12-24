@@ -96,7 +96,9 @@ function Get-WinstExpectedHash {
         $result.Error = ('下载校验文件失败：{0}（{1}）' -f $hashFile, $_.Exception.Message)
         return $result
     }
-    $parsed = Get-HashFromChecksumFile -Text $text -FileName $FileName -Rule $hashFrom
+    $sourceFileName = Get-EntryString $FileDecl 'sourceFileName'
+    if (-not $sourceFileName) { $sourceFileName = $FileName }
+    $parsed = Get-HashFromChecksumFile -Text $text -FileName $sourceFileName -Rule $hashFrom
     if (-not $parsed.Ok) {
         $result.Ok = $false
         $result.Skipped = $false

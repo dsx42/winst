@@ -46,7 +46,6 @@ function Expand-WinstArchiveLayout {
 
             $root = $result.TempRoot
             $remainder = [string]$StripTopDir
-            $resolved = ''
             for ($level = 1; $level -le 8; $level++) {
                 $safe = Resolve-WinstArchivePath -Root $root -Child $remainder -Label '软件源里的解压路径' -StopAtArchive
                 if (-not $safe.Ok) { throw $safe.Error }
@@ -68,7 +67,6 @@ function Expand-WinstArchiveLayout {
                 $root = $innerRoot
                 $remainder = [string]$safe.Remainder
             }
-            if (-not $resolved) { throw ('软件源里的解压路径无法定位：{0}' -f $StripTopDir) }
 
             # 交付选择仍交给「整理」阶段：目录取内容，单文件集中到 .winst-layout。
             $prefix = $result.TempRoot.TrimEnd('\', '/') + '\'

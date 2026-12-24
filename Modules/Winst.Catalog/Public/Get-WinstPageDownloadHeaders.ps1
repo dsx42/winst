@@ -9,6 +9,10 @@ function Get-WinstPageDownloadHeaders {
 
     $download = Get-EntryValue $Plan 'download'
     if ((Get-EntryString $download 'kind') -ne 'page') { return @{} }
+    if ($Index -eq 0) {
+        $files = @(Get-EntryArray $download 'files')
+        if ($files.Count -and (Get-EntryBool $files[0] 'thenPasteUrl')) { return @{} }
+    }
     $browser = Get-EntryValue $download 'browser'
     if ($null -ne $browser -and -not $browser) { return @{} }
 

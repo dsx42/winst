@@ -38,7 +38,7 @@ function Invoke-CacheList {
             } else {
                 $targets = @()
                 foreach ($one in $items) { if ([bool]$one['HasPackageUpdate']) { $targets += $one } }
-                Invoke-WinstDownloadUpdates -Context $Context -Items $targets
+                Invoke-WinstDownloadUpdates -Context $Context -Items $targets -Batch
             }
         } elseif ($pick.Action -ne 'select') {
             Write-Host '  已返回。' -ForegroundColor DarkGray

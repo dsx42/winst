@@ -11,7 +11,7 @@ function Wait-WinstBrowserChallengeCleared {
     .OUTPUTS
         [bool] $true = 到截止时间仍在人机校验页；$false = 已放行，或本来就不是校验页
     #>
-    param($Session, [string]$Url, [datetime]$Deadline)
+    param($Session, [datetime]$Deadline)
 
     $html = [string](Get-WinstDevToolsValue -Session $Session -Expression 'document.documentElement.outerHTML')
     if (-not $html -or -not (Test-WinstBotChallengePage -Html $html)) { return $false }

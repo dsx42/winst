@@ -59,7 +59,7 @@ function Get-WinstBrowserClickedLink {
 
             # 人机校验页会随时间自动放行：在整体截止时间内轮询，耗尽后如实报「要求人机验证」，
             # 而不是把校验页当正常 DOM 继续点击，得出「页面结构变了」的误报。
-            if (Wait-WinstBrowserChallengeCleared -Session $session -Url $Url -Deadline $overallDeadline) {
+            if (Wait-WinstBrowserChallengeCleared -Session $session -Deadline $overallDeadline) {
                 $lastError = ('页面 {0} 要求人机验证，自动取址没有通过；清单地址本身未确认有误。' -f $Url)
                 continue
             }

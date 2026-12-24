@@ -9,9 +9,8 @@ function Resolve-PageSource {
         ① source.link —— 页面上的链接就是下载地址（含 fetchWith: browser 抓渲染后的 DOM）；
         ② source.click —— 地址不写在页面里、点了按钮才生成：用无头 Edge 按点击序列点按钮，
            从浏览器上报的下载事件里取地址（fetchWith 可省略，显式声明时只能为 browser）。
-        link 还可以搭配 source.thenClick 做两跳取址：link 命中的是「中间页」地址（如 NTriver 的镜像页：
-        列表页只有文件名 + SHA-256 + 镜像页链接，真正的下载地址要在镜像页上点 Download 按钮才生成），
-        此时用无头浏览器打开命中地址、执行 thenClick 的点击序列取真正的下载地址（与 click 同一套机制）。
+        link 命中中转页时，可用 thenLink 再定位链接、thenClick 点击取址，或用 thenPasteUrl
+        只保留中转页和源文件名，取包时由用户提供直链。
         header / json / yaml 读取外部版本，package 等待取包。其余方式优先读页面的 versionKey，
         或按 versionKind / versionBetween 从页面或下载地址提取版本，无规则时版本为空。
         files[] 第一条 = 主包：用于在多个候选链接里挑出要下载的文件（file 通配），并可声明校验信息；
@@ -44,6 +43,7 @@ function Resolve-PageSource {
     $declared = @($spec.Declared)
     $fileRule = $spec.FileRule
 
+    $sourceFileName = ''
     if ($null -ne $spec.ClickSpec) {
         $click = Get-WinstPageClickedUrl -Context $Context -Source $source -PageUrl $pageUrl -ClickSpec $spec.ClickSpec `
             -FileRule $fileRule -Item $item -Result $result -Sessions $Sessions
@@ -58,12 +58,13 @@ function Resolve-PageSource {
         if (-not $link.Ok) { $result.Error = $link.Error; return $result }
         $html = [string]$link.Html
         $downloadUrl = [string]$link.Url
+        $sourceFileName = [string]$link.SourceFileName
         $browserPageHash = [string]$link.PageHash
         $session = $link.Session
     }
 
     $pageHash = Get-WinstPageHashFromPage -Item $item -Html $html -Url $downloadUrl -PageUrl $pageUrl -Result $result `
-        -BrowserPageHash $browserPageHash
+        -BrowserPageHash $browserPageHash -SourceFileName $sourceFileName
     if ($result.Error) { return $result }
 
     $versionResult = Resolve-WinstPageVersion -Source $source -Html $html -DownloadUrl $downloadUrl `
@@ -72,15 +73,16 @@ function Resolve-PageSource {
     $result.Version = [string]$versionResult.Version
 
     $filesResult = New-WinstPageResolvedFiles -Context $Context -Source $source -Item $item -Declared $declared `
-        -DownloadUrl $downloadUrl -Version $result.Version -PageHash $pageHash -Result $result
+        -DownloadUrl $downloadUrl -Version $result.Version -PageHash $pageHash -Result $result -SourceFileName $sourceFileName
     if ($filesResult.Error) { $result.Error = $filesResult.Error; return $result }
 
     $result.Files = @($filesResult.Files)
     if ($null -ne $spec.ClickSpec -or $null -ne $spec.ThenClickSpec) {
         $result.Files[0]['urlFromClick'] = $true
     }
-    if ($session) {
+    if ($session -and (-not $sourceFileName -or $result.Files.Count -gt 1)) {
         $result.Headers = @(foreach ($file in $result.Files) {
+            if ($file['thenPasteUrl']) { @{}; continue }
             $url = [string]$file['url']
             Get-WinstBrowserFileHeaders -Session $session -Url $url
             $request = $session.RequestHeaders[$url]

@@ -95,12 +95,14 @@ function Invoke-WinstPackageDownloadLoop {
                 $received = Restore-WinstPackageFile -Context $Context -FilePlan $filePlan -Plan $Plan -SourceName $SourceName `
                     -Record $records[$name] -DestDir $downloadDir -Offline:$Offline
                 if (-not $received.Ok) {
-                    if ($Inspect -or $received.Action -in @('Move','Register') -or $Offline) {
+                    if ($Inspect -or $received.Action -in @('Move','Register','Inspect') -or $Offline) {
+                        $received.Remove('ResumeUrl')
                         $received['Changed'] = $downloadedNames.Count -gt 0
                         return $received
                     }
                     if (-not $retries.ContainsKey($fileSeq)) {
-                        $retries[$fileSeq] = @{ Attempts = 0; Refresh = $true; Restart = $received.Action -eq 'Redownload' }
+                        $retries[$fileSeq] = @{ Attempts = 0; Refresh = $true; Restart = $received.Action -eq 'Redownload'
+                            ResumeUrl = $received['ResumeUrl'] }
                     }
                     $received = $null
                 }
@@ -126,6 +128,16 @@ function Invoke-WinstPackageDownloadLoop {
                 if (-not $Quiet -and $filePlan['Reason']) {
                     Write-Host ('    {0}: {1}' -f $name, $filePlan['Reason']) -ForegroundColor DarkYellow
                 }
+                if (-not $retries.ContainsKey($fileSeq)) { $retries[$fileSeq] = @{ Attempts = 0 } }
+                $interactive = $false
+                if (Get-EntryBool $filePlan['Decl'] 'thenPasteUrl') {
+                    $options = Get-WinstState -Name WinstOptions
+                    $interactive = -not $Quiet -and -not ($options -and $options.Yes) -and (Test-WinstTerminalInput)
+                    if (-not $interactive -and -not $retries[$fileSeq]['ResumeUrl']) {
+                        return @{ Ok = $false; Network = $false
+                            Error = ('{0} 需要交互下载，请先在终端执行 winst download {0}，再重试当前操作。' -f $Id) }
+                    }
+                }
                 if (-not $Bootstrap -and -not $engineChecked -and (Get-WinstEngineExe -Context $Context -Id (Get-WinstDownloadEngineId))) {
                     $engine = Confirm-WinstDownloadEngine -Context $Context -Quiet:$Quiet
                     if (-not $engine.Ok) {
@@ -133,8 +145,7 @@ function Invoke-WinstPackageDownloadLoop {
                     }
                     $engineChecked = $true
                 }
-                if (-not $retries.ContainsKey($fileSeq)) { $retries[$fileSeq] = @{ Attempts = 0 } }
-                $received = Receive-WinstPackageFile -Plan $Plan -Retry $retries[$fileSeq] -Context $Context -FilePlan $filePlan -FileSeq $fileSeq -PkgDir $PkgDir `
+                $received = Receive-WinstPackageFile -Interactive:$interactive -Plan $Plan -Retry $retries[$fileSeq] -Context $Context -FilePlan $filePlan -FileSeq $fileSeq -PkgDir $PkgDir `
                     -Id $Id -SourceName $SourceName -Bootstrap:$Bootstrap -Quiet:$Quiet
                 if ($received['RefreshPlan']) {
                     $Plan = $received.RefreshPlan
@@ -151,7 +162,12 @@ function Invoke-WinstPackageDownloadLoop {
                 }
                 if (-not $received.Ok) { return $received }
             }
-            if ($received) { $downloadedNames += $name }
+            if ($received) {
+                $downloadedNames += $name
+                if (-not $Quiet -and $filePlan['ExpectedHash']) {
+                    Write-Host ('    {0} 的 {1} 摘要校验通过。' -f $name, $filePlan['ExpectedAlgorithm']) -ForegroundColor Gray
+                }
+            }
 
             if ($fileSeq -eq 0) {
                 $mainReady = $true
@@ -176,6 +192,7 @@ function Invoke-WinstPackageDownloadLoop {
                 return @{ Ok = $false; Changed = [bool]$received; Action = 'Register'; Error = ('{0} 缓存登记失败：{1}' -f $name, $_.Exception.Message); Network = $false }
             }
             if ($received) {
+                if (-not $Quiet) { Write-Host ('    {0} 已登记到缓存。' -f $name) -ForegroundColor Gray }
                 try { Complete-WinstPackageDownload -Download $received.Download -DestDir $downloadDir }
                 catch {
                     return @{ Ok = $false; Changed = $true; Network = $false; Action = 'Register'
@@ -186,7 +203,7 @@ function Invoke-WinstPackageDownloadLoop {
 
         try {
             if (Test-Path -LiteralPath $downloadDir -PathType Container) {
-                $null = Remove-WinstReplacedDownloadFiles -DestDir $downloadDir -Config $Context.Config -FileNames $planNames
+                $null = Remove-WinstReplacedDownloadFiles -DestDir $downloadDir -Config $Context.Config -FileNames $planNames -Offline:$Offline
                 Clear-WinstEmptyDownloadStage -PkgDir $PkgDir -DownloadComplete
             }
         }

@@ -17,11 +17,12 @@ function Restore-WinstCachedDownload {
         $options = Get-WinstState -Name WinstOptions
         if ($options -and $options.DryRun) { $state.Message = '预览模式，跳过下载检查。'; return $state }
 
+        $offline = $options -and $options.Offline
         $records = Get-WinstDownloadTaskRecords -DestDir $stage
         if (-not $records.Count) {
             $index = (Read-WinstCacheIndex -PkgDir $Context.PkgDir -Ids @($Id)).Index
             $names = @(Get-EntryArray $index[$Id] 'files')
-            $state.Changed = Remove-WinstReplacedDownloadFiles -DestDir $stage -Config $Context.Config -FileNames $names -DuplicatesOnly
+            $state.Changed = Remove-WinstReplacedDownloadFiles -DestDir $stage -Config $Context.Config -FileNames $names -DuplicatesOnly -Offline:$offline
             Clear-WinstEmptyDownloadStage -PkgDir $dir
             if (Test-Path -LiteralPath $stage -PathType Container) {
                 $state.Message = '暂存中仍有文件，可重新下载。确认原下载进程已停止后，也可用 winst clean <id> 删除该软件的全部缓存。'
@@ -44,7 +45,6 @@ function Restore-WinstCachedDownload {
             $state.Message = '软件源的文件已更新。'
             return $state
         }
-        $offline = $options -and $options.Offline
         $result = Invoke-WinstPackageDownloadLoop -Context $Context -Plan $plan -Plans $plans -Id $Id -DisplayName $Id `
             -PkgDir $dir -SourceName $source -PrevEntry $index[$Id] -Quiet -Inspect -Offline:$offline
         if ($result.Ok) {

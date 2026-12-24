@@ -7,9 +7,16 @@ function New-WinstPageResolvedFiles {
     .OUTPUTS
         @{ Error; Files }
     #>
-    param($Context, $Source, $Item, $Declared, [string]$DownloadUrl, [string]$Version, [string]$PageHash, $Result)
+    param($Context, $Source, $Item, $Declared, [string]$DownloadUrl, [string]$Version, [string]$PageHash, $Result, [string]$SourceFileName)
 
     $resolvedFiles = @(New-ResolvedFileFromDeclaration -Item $Item -Url $DownloadUrl -Version $Version -HashOverride $PageHash)
+    if ($SourceFileName) {
+        $main = $resolvedFiles[0]
+        $main['thenPasteUrl'] = $true
+        $main['sourceFileName'] = $SourceFileName
+        $main['pageUrl'] = ([string]$Source['pageUrl']).Trim()
+        if (-not (Get-EntryString -Entry $Item -Key 'name').Trim()) { $main['name'] = $SourceFileName }
+    }
     if ($PageHash) {
         # hashFrom: "page" 是提取指令不是校验算法：解析结果里已带上提取到的 hash，把指令清掉，
         # 免得下游把它当校验文件算法处理

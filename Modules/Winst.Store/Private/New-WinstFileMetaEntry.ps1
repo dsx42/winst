@@ -22,6 +22,7 @@ function New-WinstFileMetaEntry {
         checksumHashFrom    = Get-EntryString -Entry $Item -Key 'checksumHashFrom'
         checksumFingerprint = Get-EntryString -Entry $Item -Key 'checksumFingerprint'
     }
+    if (Get-EntryBool $Item 'thenPasteUrl') { $meta['thenPasteUrl'] = $true }
     if ($null -ne $Item -and [string]::IsNullOrWhiteSpace($meta.manifestOrigin)) {
         $meta.manifestOrigin = Get-WinstOfficialManifestName
     }

@@ -18,7 +18,8 @@ function Invoke-WinstCapturedCommand {
         [switch]$NoTimeout,
         [ValidateRange(1, 2147483647)][int]$MaxOutputChars = 16777216,
         [switch]$TailOutput,
-        [scriptblock]$ReadOutput
+        [scriptblock]$ReadOutput,
+        [scriptblock]$OnProgress
     )
 
     $result = @{ Ok = $false; TimedOut = $false; ExitCode = -1; Text = ''; ErrText = ''; Error = '' }
@@ -61,7 +62,12 @@ function Invoke-WinstCapturedCommand {
         }
         if ($NoTimeout) {
             # 定期返回 PowerShell，让 Ctrl+C 能中止等待并进入 finally。
-            while (-not $p.WaitForExit(250)) { }
+            do {
+                if ($OnProgress) {
+                    # 独立 CLI 没有可靠的字节数，只通知上层刷新已用时间。
+                    try { $null = & $OnProgress $null $null $null } catch { $OnProgress = $null }
+                }
+            } while (-not $p.WaitForExit(250))
             $finished = $true
         } else {
             $finished = $p.WaitForExit($TimeoutMs)

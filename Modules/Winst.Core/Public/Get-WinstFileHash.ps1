@@ -32,7 +32,6 @@ function Get-WinstFileHash {
     )
 
     $name = ([string]$Algorithm).Trim().ToUpperInvariant()
-    $hash = $null
     switch ($name) {
         'SHA256' { $hash = [Security.Cryptography.SHA256]::Create() }
         'SHA512' { $hash = [Security.Cryptography.SHA512]::Create() }

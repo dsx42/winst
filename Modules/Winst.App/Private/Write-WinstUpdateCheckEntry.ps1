@@ -40,13 +40,11 @@ function Write-WinstUpdateCheckEntry {
     if ($EntryResult.Action -eq 'check') {
         $installedText = $InstalledVersion
         if (-not $installedText) { $installedText = '未知' }
-        $latestText = $latest
-        if (-not $latestText) { $latestText = '未知' }
         $sourceText = ''
         if ($latestSource) { $sourceText = ('（来自 {0}）' -f $latestSource) }
         $noteText = ''
         if ($EntryResult.Message) { $noteText = ('（{0}）' -f $EntryResult.Message) }
-        Write-Host ('  {0}: 当前 {1}  →  新版本 {2}{3}  ↑{4}' -f $DisplayName, $installedText, $latestText, $sourceText, $noteText) -ForegroundColor Green
+        Write-Host ('  {0}: 当前 {1}  →  新版本 {2}{3}  ↑{4}' -f $DisplayName, $installedText, $latest, $sourceText, $noteText) -ForegroundColor Green
     } elseif ($EntryResult.Action -eq 'files') {
         Write-Host ('  {0}: 附加文件有更新（{1} 个）: {2}（主包已是最新 {3}）' -f $DisplayName, $EntryResult.CompanionCount, ($EntryResult.CompanionNames -join '、'), $InstalledVersion) -ForegroundColor Green
     } elseif ($EntryResult.Action -eq 'latest') {

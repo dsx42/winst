@@ -42,14 +42,18 @@ function Update-WinstPackageCacheIndex {
         }
         $fields = @{ Size = $size }
         $origin = [string]$FilePlan['ManifestOrigin']
+        $paste = Get-EntryBool $FilePlan['Decl'] 'thenPasteUrl'
         if ($Downloaded) {
+            $fields['ThenPasteUrl'] = $paste
             $fields['DownloadedAt'] = (Get-Date).ToString('s')
             $fields['LastCheckedAt'] = $fields['DownloadedAt']
             $fields['SourceVersion'] = [string]$FilePlan['FileVersion']
             $fields['Url'] = [string]$FilePlan['Url']
             $fields['ManifestOrigin'] = $origin
         } elseif ($FilePlan['ExpectedHash'] -and $origin -and
-                (-not $fileMeta.Contains($name) -or $fileMeta[$name]['manifestOrigin'] -cne $origin)) {
+                (-not $fileMeta.Contains($name) -or $fileMeta[$name]['manifestOrigin'] -cne $origin -or
+                    $paste -ne [bool]$fileMeta[$name]['thenPasteUrl'] -or ($paste -and $fileMeta[$name]['url'] -cne $FilePlan['Url']))) {
+            $fields['ThenPasteUrl'] = $paste
             $fields['ManifestOrigin'] = $origin
             $fields['Url'] = [string]$FilePlan['Url']
             $fields['SourceVersion'] = [string]$FilePlan['FileVersion']

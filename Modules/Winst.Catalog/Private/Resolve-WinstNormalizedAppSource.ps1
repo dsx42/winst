@@ -28,7 +28,7 @@ function Resolve-WinstNormalizedAppSource {
                         } catch { $cleanupErrors += ('浏览器清理失败：{0}' -f $_.Exception.Message) }
                     }
                 }
-                if ($result.Ok) {
+                if ($result.Ok -and -not $source['thenPasteUrl']) {
                     $url = $result.Files[0].url
                     $headers = Get-WinstBrowserHeaders
                     if ($result['Headers']) { $headers = $result.Headers[0] }
@@ -56,6 +56,7 @@ function Resolve-WinstNormalizedAppSource {
         try {
             for ($i = 0; $i -lt $result.Files.Count; $i++) {
                 $file = $result.Files[$i]
+                if ($file['thenPasteUrl']) { continue }
                 $headers = $null
                 if ($result['Headers']) { $headers = $result.Headers[$i] }
                 $header = Get-EntryString -Entry $file -Key 'hashHeader'

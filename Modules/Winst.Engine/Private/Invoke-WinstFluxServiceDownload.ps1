@@ -3,7 +3,7 @@
 function Invoke-WinstFluxServiceDownload {
     param([string]$Url, [string]$DestDir, [string]$FileName,
         [hashtable]$Headers, [string]$ProxyUrl, [string]$Version, [string]$PackageVersion, [string]$SourceName, [string]$ExpectedHash, [switch]$Restart,
-        $Config, [string]$SizeText, [switch]$Quiet)
+        $Config, [string]$SizeText, [switch]$Quiet, [scriptblock]$OnProgress, [string]$LandingUrl)
 
     $path = Get-WinstFluxTaskPath $DestDir
     $record = (Get-WinstDownloadTaskRecords $DestDir)[$FileName]
@@ -26,11 +26,15 @@ function Invoke-WinstFluxServiceDownload {
             Error = ('请重新连接原 FluxDown 服务，按 ID「{0}」或恢复记录 {1} 查询任务：{2}' -f $id, $path, $_.Exception.Message) }
     }
 
-    # 只持久化请求凭据及代理配置的指纹；地址变化与否由原任务详情判断。
+    # 粘贴模式按中转页关联缓存。无来源摘要时，另记直链指纹以识别服务中被换过地址的任务。
     $request = [ordered]@{ proxy = $ProxyUrl; cookie = [string]$Headers['Cookie']
         referer = [string]$Headers['Referer']; agent = [string]$Headers['User-Agent'] }
     $fingerprint = Get-WinstDownloadFingerprint (ConvertTo-Json $request -Compress)
-    $urlFingerprint = Get-WinstDownloadFingerprint $Url
+    $transferFingerprint = ''
+    if ($LandingUrl) {
+        $urlFingerprint = Get-WinstDownloadFingerprint $LandingUrl
+        if (-not $ExpectedHash) { $transferFingerprint = Get-WinstDownloadFingerprint $Url }
+    } else { $urlFingerprint = Get-WinstDownloadFingerprint $Url }
 
     $task = $null
     $polling = $false
@@ -45,8 +49,15 @@ function Invoke-WinstFluxServiceDownload {
                 (-not $record.ContainsKey('sourceName') -or (Get-EntryString $record 'sourceName') -ceq $SourceName)
             $sameHash = (Get-EntryString $record 'hash') -eq $ExpectedHash
             $sameIdentity = $ExpectedHash -and $sameVersion -and $sameHash
-            $rebuild = $Restart -or (Get-EntryBool $record 'rejected')
-            if ($task -and $task.url -cne $Url -and -not $sameIdentity -and -not $rebuild) {
+            $rebuild = $Restart -or (Get-EntryBool $record 'rejected') -or
+                ((Get-EntryBool $record 'thenPasteUrl') -ne [bool]$LandingUrl)
+            if ($LandingUrl -and $task) {
+                # 换链时不能用旧任务中缺失的来源、版本或空摘要推断文件相同。
+                $changed = $task.url -cne $Url -or $record['urlFingerprint'] -cne $urlFingerprint -or
+                    ($transferFingerprint -and $record['transferFingerprint'] -cne $transferFingerprint)
+                if (-not $record.ContainsKey('sourceName') -or -not $record.ContainsKey('packageVersion') -or
+                    -not $record.ContainsKey('version') -or ($changed -and -not $sameIdentity)) { $rebuild = $true }
+            } elseif ($task -and $task.url -cne $Url -and -not $sameIdentity -and -not $rebuild) {
                 return @{ Ok = $false; FailureKind = 'RefreshSource'; Error = '下载地址已改变，需重新解析来源以确认文件身份' }
             }
             $missingFile = $false
@@ -68,6 +79,8 @@ function Invoke-WinstFluxServiceDownload {
             $record = @{ sourceName = $SourceName; packageVersion = $PackageVersion; urlFingerprint = $urlFingerprint
                 workId = $workId; computer = [Environment]::MachineName; address = $service.Address
                 taskId = ''; magnet = $magnet; version = $Version; hash = $ExpectedHash; request = $fingerprint }
+            if ($LandingUrl) { $record['thenPasteUrl'] = $true }
+            if ($transferFingerprint) { $record['transferFingerprint'] = $transferFingerprint }
             Set-WinstDownloadTaskRecord $DestDir $FileName $record
             $extra = @{}
             if ($Headers['Referer']) { $extra['Referer'] = [string]$Headers['Referer'] }
@@ -89,11 +102,12 @@ function Invoke-WinstFluxServiceDownload {
 
         $id = [string]$task.taskId
         if (-not $record.taskId -or -not $record.ContainsKey('packageVersion') -or
-                -not $record.ContainsKey('sourceName') -or -not $record['urlFingerprint']) {
+                -not $record.ContainsKey('sourceName') -or -not $record['urlFingerprint'] -or
+                ($LandingUrl -and $record['urlFingerprint'] -cne $urlFingerprint)) {
             $record.taskId = $id
             $record['packageVersion'] = $PackageVersion
             $record['sourceName'] = $SourceName
-            $record['urlFingerprint'] = Get-WinstDownloadFingerprint $task.url
+            $record['urlFingerprint'] = if ($LandingUrl) { $urlFingerprint } else { Get-WinstDownloadFingerprint $task.url }
             Set-WinstDownloadTaskRecord $DestDir $FileName $record
         }
         Write-WinstDownloadStart $FileName $SizeText 'FluxDown 桌面服务' -Resume:$resume -Quiet:$Quiet
@@ -117,12 +131,27 @@ function Invoke-WinstFluxServiceDownload {
             if ($edit -or $changeUrl) { Set-WinstDownloadTaskRecord $DestDir $FileName $record }
             $polling = $true
             if ($task.status -in @(2,4)) {
-                if ($task.status -eq 4) { $failedBytes = [long]$task.downloadedBytes }
+                if ($task.status -eq 4) { $failedBytes = Get-EntryValue $task 'downloadedBytes' }
                 $grace = 4
                 $null = Invoke-WinstFluxApi $service PUT ($route + '/continue')
             }
         }
-        while ($task.status -ne 3) {
+        while ($true) {
+            # 首次采样保留续传起点，后续复用同一次轮询，不另外查询服务。
+            if ($OnProgress) {
+                try {
+                    $received = Get-EntryValue $task 'downloadedBytes'
+                    $total = Get-EntryValue $task 'totalBytes'
+                    $status = $null
+                    if ($magnet) {
+                        # 数字状态 5 只表示准备中，不能据此判断正在获取磁力元数据。
+                        if ($task.status -eq 'Metadata') { $status = 'Metadata' }
+                        if (-not $total -and -not $received) { $received = $null }
+                    }
+                    $null = & $OnProgress $received $total $status
+                } catch { $OnProgress = $null }
+            }
+            if ($task.status -eq 3) { break }
             Start-Sleep -Milliseconds 500
             $task = Get-WinstOwnedFluxTask $service $record $DestDir $FileName
             if (-not $task) { throw '原任务在下载中被删除' }
@@ -136,16 +165,19 @@ function Invoke-WinstFluxServiceDownload {
                 return @{ Ok = $false; FailureKind = 'Cancelled'; Error = ('FluxDown 任务 {0} 已暂停' -f $id) }
             }
             if ($task.status -eq 4) {
-                if ($null -ne $failedBytes -and [long]$task.downloadedBytes -le $failedBytes) {
+                $received = Get-EntryValue $task 'downloadedBytes'
+                if ($null -ne $failedBytes -and $null -ne $received -and $received -le $failedBytes) {
                     # 原任务续传后再次失败且无进展，下次取包时重建。
                     $record['rejected'] = $true
                     Set-WinstDownloadTaskRecord $DestDir $FileName $record
                 }
                 $statusCode = 0
-                $kind = Get-WinstFluxFailureKind -StatusCode ([ref]$statusCode) -Message ([string]$task.errorMessage) -ReceivedBytes ([long]$task.downloadedBytes)
+                $kind = Get-WinstFluxFailureKind -StatusCode ([ref]$statusCode) -Message (Get-EntryString $task 'errorMessage') -ReceivedBytes ([long]$received)
                 return @{ Ok = $false; FailureKind = $kind; StatusCode = $statusCode; Error = ('FluxDown 任务 {0} 下载失败（{1}），可在服务中查看详情' -f $id, $kind) }
             }
-            if ($task.status -notin @(0,1,3,5)) { throw '服务返回未知的任务状态' }
+            if ($task.status -notin @(0,1,3,5) -and -not ($magnet -and $task.status -eq 'Metadata')) {
+                throw '服务返回未知的任务状态'
+            }
         }
         $polling = $false
         if (-not (Test-WinstSafePathSegment -Name $task.fileName)) { throw '任务产物文件名无效' }
