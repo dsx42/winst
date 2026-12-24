@@ -57,7 +57,9 @@ function Install-WinstInstallerPayload {
                 return
             }
 
-            $params = @{ FilePath = $work; Wait = $true; PassThru = $true; ErrorAction = 'Stop' }
+            # 只等安装程序本身：`-Wait` 会等待整个进程树，安装器留下的辅助进程（如崩溃报告助手）
+            # 不退出时就会一直卡在这里；安装记录稍后才写入由后面的回读重试兜住。
+            $params = @{ FilePath = $work; PassThru = $true; ErrorAction = 'Stop' }
             if ($ext -eq '.msi') {
                 $params.FilePath = 'msiexec.exe'
                 $msiArgs = '/i {0} TARGETDIR={1} /qn' -f (Format-WinstCommandArgument -Value $work), (Format-WinstCommandArgument -Value $InstallDir)
@@ -72,7 +74,14 @@ function Install-WinstInstallerPayload {
             }
             try { $process = Start-Process @params }
             catch { throw ('运行安装程序失败：{0}' -f $_.Exception.Message) }
-            $exitCode = $process.ExitCode
+            try {
+                # 等待前保留句柄，确保 Windows PowerShell 5.1 能读取已退出进程的退出码。
+                $null = $process.Handle
+                $process.WaitForExit()
+                $exitCode = $process.ExitCode
+            } finally {
+                $process.Dispose()
+            }
             if ($null -eq $exitCode) { throw '读不到安装程序退出码，无法确认安装成功，请检查安装结果后重试。' }
             if ([int]$exitCode -notin @(0, 1641, 3010)) { throw ('安装程序返回失败（退出码 {0}）' -f $exitCode) }
             if ([int]$exitCode -ne 0 -and -not $Quiet) {

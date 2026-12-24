@@ -39,21 +39,33 @@ function Invoke-WinstUninstallRegistryKey {
     }
 
     if (-not $Quiet) { Write-Host ('    正在运行卸载程序: {0}' -f $command.Command) -ForegroundColor Gray }
+    $process = $null
     try {
-        $params = @{ FilePath = [string]$command.Exe; Wait = $true; PassThru = $true }
+        # 只等卸载程序本身：`-Wait` 会等待整个进程树，卸载器留下的辅助进程不退出时就会一直卡在这里。
+        $params = @{ FilePath = [string]$command.Exe; PassThru = $true }
         if ([string]$command.Args) { $params['ArgumentList'] = [string]$command.Args }
         $process = Start-Process @params
-        if ($null -eq $process -or $null -eq $process.ExitCode) {
-            # [int]$null 会得到 0（= 成功），随后台账被移除而程序还在：
-            # 读不到退出码必须明确报错，不能猜成功（与 Invoke-WinstRunUninstaller 同一口径）
+        if ($null -eq $process) {
             $result.Error = '读不到卸载程序退出码，未确认卸载成功（如已手动卸载，可加 --force 只移除安装记录）'
             return $result
         }
-        $exitCode = [int]$process.ExitCode
+        # 等待前保留句柄，确保 Windows PowerShell 5.1 能读取已退出进程的退出码。
+        $null = $process.Handle
+        $process.WaitForExit()
+        $exitCode = $process.ExitCode
     } catch {
         $result.Error = ('运行卸载程序失败：{0}' -f $_.Exception.Message)
         return $result
+    } finally {
+        if ($null -ne $process) { $process.Dispose() }
     }
+    if ($null -eq $exitCode) {
+        # [int]$null 会得到 0（= 成功），随后台账被移除而程序还在：
+        # 读不到退出码必须明确报错，不能猜成功（与 Invoke-WinstRunUninstaller 同一口径）
+        $result.Error = '读不到卸载程序退出码，未确认卸载成功（如已手动卸载，可加 --force 只移除安装记录）'
+        return $result
+    }
+    $exitCode = [int]$exitCode
 
     if ($isMsiExec -and $exitCode -in @(3010,1641)) {
         $result.Ok = $true
