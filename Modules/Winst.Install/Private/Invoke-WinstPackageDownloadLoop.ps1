@@ -10,6 +10,7 @@ function Invoke-WinstPackageDownloadLoop {
 
     $downloadedNames = @()
     $retries = @{}
+    $shownReasons = New-WinstOrdinalDictionary -IgnoreCase
     $downloadDir = Join-WinstPath $PkgDir 'winst-download'
     $Bootstrap = $Bootstrap -or ($Id -ceq (Get-WinstDownloadEngineId))
     $engineChecked = $false
@@ -125,8 +126,11 @@ function Invoke-WinstPackageDownloadLoop {
                         Error = $offlineError
                     }
                 }
-                if (-not $Quiet -and $filePlan['Reason']) {
-                    Write-Host ('    {0}: {1}' -f $name, $filePlan['Reason']) -ForegroundColor DarkYellow
+                # 刷新来源会重建下载计划，同一文件的下载原因未变时只提示一次。
+                $reason = $filePlan['Reason']
+                if (-not $Quiet -and $reason -and $shownReasons[$name] -cne $reason) {
+                    Write-Host ('    {0}: {1}' -f $name, $reason) -ForegroundColor DarkYellow
+                    $shownReasons[$name] = $reason
                 }
                 if (-not $retries.ContainsKey($fileSeq)) { $retries[$fileSeq] = @{ Attempts = 0 } }
                 $interactive = $false
