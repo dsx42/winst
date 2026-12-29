@@ -19,24 +19,25 @@ function Show-WinstInstalledRows {
         [switch]$AllowUpdateAll,
         # 卸载页允许一次选择多个编号，Indexes 按输入顺序给出原数组下标。
         [switch]$AllowMultiSelect,
-        [string]$Filter = ''
+        [string]$Filter
     )
 
     $items = @($Items)
 
     $summary = Get-WinstInstalledSummary -Items $items -ItemNoun $ItemNoun
     $updatableCount = $summary.UpdateCount
+    $canUpdateAll = $AllowUpdateAll -and $updatableCount -gt 0
     $summaryText = $summary.Text
     $summaryColor = $summary.Color
 
     $renderRow = { param($item, $number) Write-WinstInstalledRow -Item $item -Number $number }
     $renderFooter = {
-        if ($AllowUpdateAll -and $updatableCount -gt 0) {
+        if ($canUpdateAll) {
             Write-Host ('  u) 全部更新（一次性把这 {0} 个软件更新到最新版）' -f $updatableCount) -ForegroundColor White
         }
     }
     $extraKeys = @{}
-    if ($AllowUpdateAll -and $updatableCount -gt 0) { $extraKeys['u'] = 'update-all' }
+    if ($canUpdateAll) { $extraKeys['u'] = 'update-all' }
     return (Invoke-WinstListPage -Items $items -SummaryText $summaryText -SummaryColor $summaryColor `
         -EmptyText '没有匹配的软件。' -SelectHint '输入编号查看详情（更新 / 卸载），也可以直接输入软件名搜索' `
         -Prompt $Prompt -Filter $Filter -RenderRow $renderRow -RenderFooter $renderFooter `

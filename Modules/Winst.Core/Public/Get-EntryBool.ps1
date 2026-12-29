@@ -9,15 +9,15 @@ function Get-EntryBool {
         $Entry,
         [Parameter(Mandatory = $true)]
         [string]$Key,
-        [bool]$Default = $false
+        [bool]$Default
     )
 
-    $value = Get-EntryValue -Entry $Entry -Key $Key -Default $null
+    $value = Get-EntryValue -Entry $Entry -Key $Key
     if ($null -eq $value) { return $Default }
     if ($value -is [bool]) { return $value }
     $text = ([string]$value).Trim()
     if (-not $text) { return $Default }
-    if ($text -ieq 'true' -or $text -eq '1' -or $text -ieq 'yes' -or $text -ieq 'on') { return $true }
-    if ($text -ieq 'false' -or $text -eq '0' -or $text -ieq 'no' -or $text -ieq 'off') { return $false }
+    if ($text -in @('true', '1', 'yes', 'on')) { return $true }
+    if ($text -in @('false', '0', 'no', 'off')) { return $false }
     return $Default
 }

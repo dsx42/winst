@@ -22,12 +22,12 @@ function New-ResolvedFileItem {
     $fileName = ([string]$fileName).Trim()
 
     $item = [ordered]@{
-        url      = [string]$Url
+        url      = $Url
         name     = $fileName
-        dest     = [string]$Dest
-        hash     = [string]$Hash
-        hashFile = [string]$HashFile
-        hashFrom = [string]$HashFrom
+        dest     = $Dest
+        hash     = $Hash
+        hashFile = $HashFile
+        hashFrom = $HashFrom
     }
     if ($null -ne $Size) { $item['size'] = $Size }
     if ($Extract) {

@@ -49,7 +49,7 @@ function Add-WinstDevToolsEvent {
             if (Get-EntryBool $params 'redirectHasExtraInfo') { $hop++ }
             $Session.RequestHop[$id] = $hop
             $Session.RequestHeaders[$url] = @{ Id = $id; Hop = $hop; Headers = $request.headers }
-            if ($url -match '(?i)\.(exe|msi|cab|zip|7z|rar|dmg|deb|rpm|pkg|msix|appx|jar|apk)(\?|$)') { $null = $Session.Requests.Add($url) }
+            if ($url -match '\.(exe|msi|cab|zip|7z|rar|dmg|deb|rpm|pkg|msix|appx|jar|apk)(\?|$)') { $null = $Session.Requests.Add($url) }
         }
         'Network.requestWillBeSentExtraInfo' {
             $id = Get-EntryString $params 'requestId'

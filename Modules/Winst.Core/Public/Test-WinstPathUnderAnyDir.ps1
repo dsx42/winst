@@ -15,7 +15,7 @@ function Test-WinstPathUnderAnyDir {
         [string[]]$Dirs
     )
 
-    $text = ([string]$Path).Trim().Trim('"').Replace('/', '\')
+    $text = $Path.Trim().Trim('"').Replace('/', '\')
     if (-not $text) { return $false }
     $textTrim = $text.TrimEnd('\', '/')
     foreach ($dir in @($Dirs)) {

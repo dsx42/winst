@@ -14,7 +14,8 @@ function Invoke-ManifestRefreshAll {
 
     $result = @{ Failed = 0; Network = $false; ResolveFailed = 0; Retained = 0 }
 
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.Offline) {
         Write-Host '  当前为离线模式（--offline），刷新软件源需要联网。' -ForegroundColor Yellow
         Write-Host '  离线安装需要已有的解析结果和安装包。本地清单也须先移除 --offline 并刷新一次。' -ForegroundColor DarkGray
         return $result
@@ -28,17 +29,18 @@ function Invoke-ManifestRefreshAll {
 
     Write-Section $title
 
-    $failed = 0
     foreach ($source in $sources) {
         $one = Invoke-ManifestRefreshSource -Context $Context -Source $source
-        if (-not $one.Ok) { $failed++; if ($one.Network) { $result.Network = $true } }
+        if (-not $one.Ok) {
+            $result.Failed++
+            if ($one.Network) { $result.Network = $true }
+        }
         $result.ResolveFailed += [int]$one.ResolveFailed
         $result.Retained += [int]$one.Retained
     }
 
-    $result.Failed = $failed
     Write-Host ''
-    Write-Host ('  汇总: 成功 {0} / 失败 {1}' -f ($sources.Count - $failed), $failed) -ForegroundColor Gray
+    Write-Host ('  汇总: 成功 {0} / 失败 {1}' -f ($sources.Count - $result.Failed), $result.Failed) -ForegroundColor Gray
     # 源内条目解析失败不属于「源刷新失败」，但也不能显示成一切正常：单独说明条数。
     if ($result.ResolveFailed -gt 0) {
         Write-Host ('  其中有 {0} 个软件没能读到可用版本（详见上面的软件清单汇总）。' -f $result.ResolveFailed) -ForegroundColor Yellow

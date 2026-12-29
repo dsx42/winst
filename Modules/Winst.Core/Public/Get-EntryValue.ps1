@@ -9,7 +9,7 @@ function Get-EntryValue {
         $Entry,
         [Parameter(Mandatory = $true)]
         [string]$Key,
-        $Default = $null
+        $Default
     )
 
     if ($null -eq $Entry) { return $Default }

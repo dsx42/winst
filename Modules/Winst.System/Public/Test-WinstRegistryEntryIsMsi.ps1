@@ -18,5 +18,5 @@ function Test-WinstRegistryEntryIsMsi {
     $parsed = Split-WinstCommandLine -Text $command
     if (-not $parsed.Ok) { return $false }
     $name = [IO.Path]::GetFileName([Environment]::ExpandEnvironmentVariables([string]$parsed.Exe))
-    return ($name -ieq 'msiexec.exe' -or $name -ieq 'msiexec')
+    return ($name -in @('msiexec.exe', 'msiexec'))
 }

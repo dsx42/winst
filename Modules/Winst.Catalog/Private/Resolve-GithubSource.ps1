@@ -23,7 +23,7 @@ function Resolve-GithubSource {
     param([hashtable]$Context, $Entry)
 
     $result = New-SourceResolveResult -Kind 'github'
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     $repo = (Get-EntryString -Entry $source -Key 'repo').Trim()
     if (-not $repo) {
         $result.Error = '软件源里没有填写这个软件在 GitHub 上的仓库（source.repo）'

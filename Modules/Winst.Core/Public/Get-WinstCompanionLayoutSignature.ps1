@@ -11,7 +11,7 @@ function Get-WinstCompanionLayoutSignature {
     $strip = Get-EntryValue -Entry $File -Key 'stripTopDir' -Default $false
     return (ConvertTo-WinstJson -InputObject ([ordered]@{
         dest = $dest
-        extract = [bool](Get-EntryBool -Entry $File -Key 'extract')
+        extract = (Get-EntryBool -Entry $File -Key 'extract')
         stripTopDir = $strip
     }))
 }

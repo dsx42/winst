@@ -36,7 +36,7 @@ function Write-WinstPlanHeader {
         }
     }
 
-    $download = Get-EntryValue -Entry $Plan -Key 'download' -Default $null
+    $download = Get-EntryValue -Entry $Plan -Key 'download'
     $sourceText = Get-PlanSourceKindText -Kind (Get-EntryString -Entry $download -Key 'kind')
     $repo = Get-EntryString -Entry $download -Key 'repo'
     $tag = Get-EntryString -Entry $download -Key 'tag'

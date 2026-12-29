@@ -8,9 +8,8 @@ function Get-WinstBrowserProfileDir {
         同一进程内复用同一个 profile（省掉每次新建用户目录的首次运行开销）；目录不存在（首次 / 被重建）
         时新建，并顺手清掉异常退出残留的旧 profile（只动超过 24 小时的，避免碰到并行进程正在用的目录）。
     #>
-    if ((Get-WinstState -Name WinstBrowserProfileDir) -and (Test-Path -LiteralPath (Get-WinstState -Name WinstBrowserProfileDir) -PathType Container)) {
-        return (Get-WinstState -Name WinstBrowserProfileDir)
-    }
+    $dir = Get-WinstState -Name WinstBrowserProfileDir
+    if ($dir -and (Test-Path -LiteralPath $dir -PathType Container)) { return $dir }
     try {
         foreach ($oldProfile in @(Get-ChildItem -Path ([IO.Path]::GetTempPath()) -Directory -ErrorAction SilentlyContinue |
                 Where-Object { ($_.Name -like 'winst-browser-*' -or $_.Name -like 'winst-cdp-*') -and $_.CreationTime -lt (Get-Date).AddHours(-24) })) {

@@ -3,7 +3,7 @@
 function Invoke-WinstBundlePackCli {
     <#
     .SYNOPSIS
-        CLI `bundle pack <list> <dir> [--skip-missing]`：生成 U 盘离线套件（非交互）。
+        CLI `bundle pack <list> <dir> [--skip-missing]`：按指定清单及目标目录生成 U 盘离线套件。
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,

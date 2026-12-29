@@ -10,7 +10,7 @@ function Get-WinstAdjacentFileHash {
     param([string]$Text, [string]$FileName, [switch]$PreferSha256)
 
     $result = @{ Ok = $false; Hash = ''; Error = '' }
-    $name = ([string]$FileName).Trim()
+    $name = $FileName.Trim()
     if (-not $name -or -not $Text) { $result.Error = '缺少文件名或校验内容'; return $result }
     $hashes = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     # 每个 HTML 容器只读一次。Parent 表示最近的父容器，Preferred 优先选择整行或列表项。

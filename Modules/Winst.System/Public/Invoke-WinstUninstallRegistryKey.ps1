@@ -13,7 +13,7 @@ function Invoke-WinstUninstallRegistryKey {
     .OUTPUTS
         @{ Ok; Missing; Cancelled; NeedRestart; RestartInitiated; Error }
     #>
-    param([string]$KeyPath, [string]$ExtraArgs = '', [switch]$Quiet)
+    param([string]$KeyPath, [string]$ExtraArgs, [switch]$Quiet)
 
     $result = @{ Ok = $false; Missing = $false; Cancelled = $false; NeedRestart = $false; RestartInitiated = $false; Error = '' }
 

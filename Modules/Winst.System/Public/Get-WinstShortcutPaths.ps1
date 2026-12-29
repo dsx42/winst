@@ -10,7 +10,7 @@ function Get-WinstShortcutPaths {
     param($Plan)
 
     $paths = @()
-    $shortcuts = Get-EntryValue -Entry $Plan -Key 'shortcuts' -Default $null
+    $shortcuts = Get-EntryValue -Entry $Plan -Key 'shortcuts'
     $desktopOn = Get-EntryBool -Entry $shortcuts -Key 'desktop'
     $startMenuOn = Get-EntryBool -Entry $shortcuts -Key 'startMenu'
     if (-not $desktopOn -and -not $startMenuOn) { return @() }

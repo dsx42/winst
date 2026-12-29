@@ -5,7 +5,7 @@ function Test-WinstPastedUrl {
     .SYNOPSIS
         只读文件开头验证临时直链。不经 HTTP 缓存，诊断不含请求地址或响应正文。
     #>
-    param([string]$Url, [string]$PageUrl, [string]$LandingUrl, [string]$FileName, [string]$ProxyUrl)
+    param([string]$Url, [string]$PageUrl, [string]$LandingUrl, [string]$FileName, [string]$ProxyUrl, [string]$UserAgent)
 
     try { Assert-WinstHttpUrl -Url $Url }
     catch { return @{ Ok = $false; FailureKind = 'Input'; Error = '请提供完整的 HTTP(S) 下载直链' } }
@@ -19,11 +19,14 @@ function Test-WinstPastedUrl {
 
     $response = $null
     $request = $null
+    $read = 0
     try {
         $request = [Net.HttpWebRequest]::Create($uri)
         $request.Timeout = 15000
         $request.ReadWriteTimeout = 5000
         $request.KeepAlive = $false
+        if (-not $UserAgent) { $UserAgent = Get-WinstBrowserUserAgent -Uri $LandingUrl }
+        $request.UserAgent = $UserAgent
         if ($ProxyUrl) { $request.Proxy = New-Object Net.WebProxy($ProxyUrl) }
         $limit = 4096
         $request.AddRange(0, $limit - 1)
@@ -45,51 +48,35 @@ function Test-WinstPastedUrl {
 
         $buffer = New-Object byte[] $limit
         $stream = $response.GetResponseStream()
-        $read = 0
         $clock = [Diagnostics.Stopwatch]::StartNew()
         while ($read -lt $limit) {
             $left = 5000 - $clock.ElapsedMilliseconds
-            if ($left -le 0) { return @{ Ok = $false; FailureKind = 'Connect'; Error = '读取下载链接响应超时' } }
+            if ($left -le 0) { throw '读取下载链接响应超时' }
             if ($stream.CanTimeout) { $stream.ReadTimeout = $left }
             $count = $stream.Read($buffer, $read, $limit - $read)
             if (-not $count) { break }
             $read += $count
         }
-        if ($read -eq 0 -or ($status -eq 206 -and $read -ne $limit)) {
-            return @{ Ok = $false; FailureKind = 'Input'; Error = '下载链接返回空文件或不完整的分段' }
+        if ($read -eq 0) { return @{ Ok = $false; FailureKind = 'Input'; Error = '下载链接返回空文件' } }
+        if ($read -lt $limit -and ($status -eq 206 -or $response.ContentLength -gt $read)) {
+            return @{ Ok = $false; FailureKind = 'Interrupted'; Error = '读取下载链接时连接中断，响应不完整' }
         }
         $prefix = [Text.Encoding]::UTF8.GetString($buffer, 0, $read)
-        if ($response.ResponseUri -eq [uri]$PageUrl -or $response.ResponseUri -eq [uri]$LandingUrl -or
-                $response.ContentType -match '^(?:text/html|application/xhtml\+xml)\b' -or
-                $prefix -match '(?is)^\uFEFF?\s*(?:(?:<!--.*?-->|<\?xml.*?\?>)\s*)*<(?:!doctype\s+html|html|head|body|title|script|form|meta)\b' -or
-                (Test-WinstBotChallengePage -Html $prefix)) {
+        $problem = Get-WinstPastedResponseError -Response $response -PageUrl $PageUrl -LandingUrl $LandingUrl -FileName $FileName
+        if ($problem) { return @{ Ok = $false; FailureKind = 'Input'; Error = $problem } }
+        if (Test-WinstHtmlResponse -Prefix $prefix) {
             return @{ Ok = $false; FailureKind = 'Input'; Error = '服务器返回了验证页或 HTML 页面' }
-        }
-
-        # 优先使用响应声明的文件名。无声明时只核对路径中明确的文件名，允许无扩展名的取件接口。
-        $disposition = [string]$response.Headers['Content-Disposition']
-        $actual = ''
-        if ($disposition -match '(?:^|;)\s*filename\*\s*=\s*"?UTF-8''[^'']*''([^";]+)') {
-            $actual = [uri]::UnescapeDataString($Matches[1].Trim())
-        } elseif ($disposition -match '(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))') {
-            $actual = ([string]$Matches[1] + [string]$Matches[2]).Trim()
-        } else {
-            $leaf = Get-FileNameFromUrl -Url $response.ResponseUri.AbsolutePath
-            if ($leaf -match '\.[a-z0-9]+$' -and $leaf -notmatch '\.(?:php|aspx?|jsp|cgi|do|ashx)$') { $actual = $leaf }
-        }
-        if ($actual -and $actual -ine $FileName) {
-            return @{ Ok = $false; FailureKind = 'Input'; Error = ('响应文件名与所选文件 {0} 不符' -f $FileName) }
         }
         return @{ Ok = $true; Size = $size }
     } catch [Management.Automation.PipelineStoppedException] { throw }
     catch {
-        $cause = $_.Exception
-        while ($cause.InnerException -and $cause -isnot [Net.WebException]) { $cause = $cause.InnerException }
+        $cause = Get-WinstHttpFailureCause -Exception $_.Exception
         if ($cause -is [Net.WebException] -and $cause.Response -is [Net.HttpWebResponse]) {
             $response = $cause.Response
             $code = [int]$response.StatusCode
             return @{ Ok = $false; FailureKind = 'Http'; StatusCode = $code; Error = ('检查下载链接时服务器返回 HTTP {0}' -f $code) }
         }
+        if ($read -gt 0) { return @{ Ok = $false; FailureKind = 'Interrupted'; Error = '读取下载链接时连接中断，响应不完整' } }
         return @{ Ok = $false; FailureKind = 'Connect'; Error = '无法检查下载链接，请检查网络连接和代理设置' }
     } finally {
         if ($request) { $request.Abort() }

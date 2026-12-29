@@ -42,7 +42,8 @@ function Read-WinstCommandLine {
         }
         if ($text -ieq '--offline') { $options.Offline = $true; continue }
         if ($text -ieq '--dry-run') { $options.DryRun = $true; continue }
-        if ($text -ieq '--yes' -or $text -ieq '-y') { $options.Yes = $true; continue }
+        if ($text -in @('--yes', '-y')) { $options.Yes = $true; continue }
+        if ($text -ieq '--no-prompt') { $options.NoPrompt = $true; continue }
         if ($text -ieq '--verbose') { $options.Verbose = $true; continue }
 
         # 还没有命令名：遇到 -v / -h 这类「本身就是完整命令」的开关时它就是命令，
@@ -65,5 +66,8 @@ function Read-WinstCommandLine {
         $rest += $text
     }
 
+    if (-not $error -and $options.NoPrompt -and -not $command) {
+        $error = '--no-prompt 需要指定命令，无法打开交互式菜单。'
+    }
     return @{ Options = $options; Command = $command; Arguments = @($rest); Error = $error }
 }

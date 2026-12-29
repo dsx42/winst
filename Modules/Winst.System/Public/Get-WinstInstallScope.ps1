@@ -14,7 +14,7 @@ function Get-WinstInstallScope {
     if (-not $profileDir -and $env:USERPROFILE) { $profileDir = $env:USERPROFILE }
     if (-not $InstallDir -or -not $profileDir) { return 'User' }
 
-    $normalizedDir = ([string]$InstallDir).TrimEnd('\')
+    $normalizedDir = $InstallDir.TrimEnd('\')
     $normalizedProfile = $profileDir.TrimEnd('\')
     if ($normalizedDir -ieq $normalizedProfile) { return 'User' }
     if ($normalizedDir.StartsWith($normalizedProfile + '\', [StringComparison]::OrdinalIgnoreCase)) { return 'User' }

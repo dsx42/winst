@@ -58,16 +58,14 @@ function Invoke-CacheList {
                 }
             }
             Show-WinstCachedDetail -Context $Context -Item $item -Recovery $recovery
-            $packageTarget = [string]$item['BestVersion']
-            if ((Get-WinstRowRemoteFreshState -Row $item['Row']) -ieq 'changed') {
-                $packageTarget = Get-WinstRemoteFreshTargetText -Fresh 'changed'
-            }
-            Show-WinstCachedActionMenu -Item $item -PackageTarget $packageTarget -Recovery $recovery
+            $view = Get-WinstListActionView -Item $item
+            $view.Recovery = $recovery
+            Show-WinstCachedActionMenu -View $view
 
             $text = Read-WinstAnswerText -Prompt '  请选择'
             if ((Test-WinstQuitKey -Text $text)) { Set-WinstQuit; return }
 
-            $acted = Invoke-WinstCachedListAction -Context $Context -Item $item -Text $text -Recovery $recovery
+            $acted = Invoke-WinstCachedListAction -Context $Context -View $view -Text $text
             if (-not $acted) { continue }   # 回车 / 其它 = 返回列表
         }
 

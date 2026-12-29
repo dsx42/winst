@@ -16,8 +16,7 @@ rem      build.cmd                    构建并等待回车
 rem      build.cmd -NoPause           构建后直接返回
 rem      set CI=1 && build.cmd        非交互环境（等价 -NoPause）
 rem
-rem  发版前改版本号：编辑 Modules\Winst.Core\Public\WinstConstants.ps1
-rem  里的 Get-WinstProductVersion，构建只读取、不写回。
+rem  发版前编辑根目录的 VERSION.txt。构建将版本写入发布模块，保留源码原样。
 rem ===========================================================================
 
 set "WINST_BUILD_SCRIPT=%~dp0build.ps1"

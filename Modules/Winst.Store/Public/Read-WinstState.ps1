@@ -79,7 +79,7 @@ function Read-WinstState {
         $result.NeedSave = $true
         $result.Error = ('安装台账无法解析，已重建空台账（原文件备份为 {0}）' -f (Split-Path -Leaf $backup))
         if ($stamp) {
-            (Get-WinstState -Name WinstStateReadCache)[$path] = @{
+            $cache[$path] = @{
                 Stamp = $stamp; State = (Copy-WinstState -State $result.State)
                 NeedSave = $true; Reset = $true
                 Error = $result.Error
@@ -130,14 +130,11 @@ function Read-WinstState {
 
     # —— 写入读缓存（缓存归一化结果；NeedSave 一并记住，命中时行为与首次一致） ——
     # 缓存单独的条目字典，以便调用方替换整条记录。
-    if ($stamp) {
-        $cache = Get-WinstState -Name WinstStateReadCache
-        if ($null -ne $cache) {
-            $cache[$path] = @{
-                Stamp    = $stamp
-                State    = (Copy-WinstState -State $result.State)
-                NeedSave = [bool]$result.NeedSave
-            }
+    if ($stamp -and $null -ne $cache) {
+        $cache[$path] = @{
+            Stamp    = $stamp
+            State    = (Copy-WinstState -State $result.State)
+            NeedSave = [bool]$result.NeedSave
         }
     }
 

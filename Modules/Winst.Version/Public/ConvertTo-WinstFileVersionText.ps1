@@ -14,7 +14,7 @@ function ConvertTo-WinstFileVersionText {
     #>
     param([string]$Text)
 
-    $value = ([string]$Text).Trim()
+    $value = $Text.Trim()
     if (-not $value) { return '' }
     if ($value -match '^[vV]?\d+(\s*[,;]\s*\d+)+$') {
         $value = ($value -replace '\s*[,;]\s*', '.')

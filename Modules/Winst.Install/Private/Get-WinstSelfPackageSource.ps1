@@ -11,7 +11,7 @@
            （releases/latest/download/winst.zip 永远指向最新版）
        通过下载引擎取包，并按 files[0].hashFile 声明的 .zip.sha512 校验。
 
-    2. 当前运行树（脚本 + Modules + 启动器 + LICENSE；仅用于引导首次安装）
+    2. 当前运行树（仅用于首次安装，开发树一并复制 VERSION.txt）
        备用启动脚本的位置从状态项 WinstScriptPath 读取。
        取不到压缩包时使用：离线，或仓库还没有发布任何版本。
        更新不得回退到它，否则「更新」会静默重装同一版本。
@@ -69,20 +69,14 @@ function Get-WinstSelfPackageSource {
     $result.SourceName = $sourceName
 
     # ------------------------------------------------------------ ② 取包
-    $offline = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline)
+    $options = Get-WinstState -Name WinstOptions
+    $offline = $options -and $options.Offline
 
     if ($plan -and -not $offline) {
-        $download = Get-EntryValue -Entry $plan -Key 'download' -Default $null
+        $download = Get-EntryValue -Entry $plan -Key 'download'
         $files = @(Get-EntryArray -Entry $download -Key 'files')
         if ($files.Count -gt 0) {
-            $pkgDir = Join-WinstPath $Context.PkgDir $selfId
-            $cacheRead = Read-WinstCacheIndex -PkgDir $Context.PkgDir -Ids @($selfId)
-            $prevEntry = $null
-            if ($cacheRead.Index.Contains($selfId)) { $prevEntry = $cacheRead.Index[$selfId] }
-            $packagePlans = @(Get-WinstPackageFilePlans -Context $Context -Index $cacheRead.Index -Id $selfId -ManifestOrigin $sourceName `
-                -Files $files)
-            $download = Invoke-WinstPackageDownloadLoop -Context $Context -Plans $packagePlans -PkgDir $pkgDir -Id $selfId `
-                -DisplayName $selfId -SourceName $sourceName -Plan $plan -PrevEntry $prevEntry -Bootstrap
+            $download = Invoke-WinstBootstrapDownload -Context $Context -Plan $plan -SourceName $sourceName
             if ($download.Ok) {
                 $result.Plan = $download.Plan
                 $result.SourceVersion = $download.Version
@@ -112,9 +106,9 @@ function Get-WinstSelfPackageSource {
         return $result
     }
 
-    if ((Get-WinstState -Name WinstScriptPath) -and
-        (Test-Path -LiteralPath (Get-WinstState -Name WinstScriptPath) -PathType Leaf)) {
-        $result.FallbackSourcePath = (Get-WinstState -Name WinstScriptPath)
+    $scriptPath = Get-WinstState -Name WinstScriptPath
+    if ($scriptPath -and (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+        $result.FallbackSourcePath = $scriptPath
         $result.Ok = $true
         Write-Host ('    提示: 改用当前完整运行树作为 winst 的安装来源（{0}）' -f (Split-Path -Leaf $result.FallbackSourcePath)) -ForegroundColor DarkGray
         return $result

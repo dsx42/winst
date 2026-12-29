@@ -16,7 +16,7 @@ function Expand-UrlQueryPlaceholder {
 
     $values = New-WinstOrdinalDictionary
     if ($Url) {
-        $query = [string]$Url
+        $query = $Url
         $cut = $query.IndexOf('?')
         if ($cut -ge 0) {
             $query = $query.Substring($cut + 1)

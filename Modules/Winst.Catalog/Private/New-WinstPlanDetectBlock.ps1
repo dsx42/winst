@@ -9,7 +9,7 @@ function New-WinstPlanDetectBlock {
 
     $detectBlock = [ordered]@{ method = 'none' }
     if ($Type -eq 'installer') { $detectBlock['method'] = 'registry' }
-    $detectObj = Get-EntryValue -Entry $Entry -Key 'detect' -Default $null
+    $detectObj = Get-EntryValue -Entry $Entry -Key 'detect'
     if ($null -ne $detectObj) {
         $method = (Get-EntryString -Entry $detectObj -Key 'method').Trim().ToLowerInvariant()
         if ($method -and @('none', 'registry', 'fileversion', 'markerfile', 'jsonfile', 'appx', 'cliversion') -notcontains $method) {
@@ -40,7 +40,7 @@ function New-WinstPlanDetectBlock {
             return @{ Block = $detectBlock; Error = $errorText }
         }
         # 检测侧版本写法归一：编译成规则放进 detect 块，检测与修复时用它改写识别结果
-        $detectRewrite = New-WinstVersionRewriteRules -Spec (Get-EntryValue -Entry $detectObj -Key 'versionRewrite' -Default $null)
+        $detectRewrite = New-WinstVersionRewriteRules -Spec (Get-EntryValue -Entry $detectObj -Key 'versionRewrite')
         if (-not $detectRewrite.Ok) {
             return @{ Block = $detectBlock; Error = ('detect.versionRewrite 有误: {0}' -f $detectRewrite.Error) }
         }

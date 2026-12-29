@@ -10,7 +10,7 @@ function Expand-WinstEnginePackage {
     param([hashtable]$Context, [string]$Id, $Plan, [string]$InstallDir, [string]$ArchivePath, [switch]$Quiet,
         [bool]$Clean = $true, [string[]]$Keep = @(), [hashtable]$RestoreQuery)
 
-    $install = Get-EntryValue -Entry $Plan -Key 'install' -Default $null
+    $install = Get-EntryValue -Entry $Plan -Key 'install'
     $method = Get-EntryString -Entry $install -Key 'method'
     if ($method -ne 'portable') {
         return @{ Ok = $false; Error = ('{0} 的类型不是绿色版（{1}），无法自动安装' -f $Id, $method) }

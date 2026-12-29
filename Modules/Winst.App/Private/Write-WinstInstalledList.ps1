@@ -1,5 +1,18 @@
 ﻿#Requires -Version 5.1
 
+function Get-WinstInstalledListOverview {
+    param([hashtable]$Context, [switch]$NoWarning)
+
+    $overview = Get-WinstInstalledOverview -Context $Context
+    if (-not $overview.Ok) {
+        Write-Host ''
+        Write-Host ('  {0}' -f $overview.Error) -ForegroundColor Red
+    } elseif (-not $NoWarning -and $overview.Warning) {
+        Write-Host ('  提示: {0}' -f $overview.Warning) -ForegroundColor Yellow
+    }
+    return $overview
+}
+
 function Write-WinstInstalledList {
     <#
     .SYNOPSIS
@@ -15,13 +28,8 @@ function Write-WinstInstalledList {
     $refresh = Update-WinstDisplaySources -Context $Context -Ids $ledgerIds
     Write-WinstRefreshErrors -Errors $refresh.Errors
 
-    $overview = Get-WinstInstalledOverview -Context $Context
-    if (-not $overview.Ok) {
-        Write-Host ''
-        Write-Host ('  {0}' -f $overview.Error) -ForegroundColor Red
-        return 1
-    }
-    if ($overview.Warning) { Write-Host ('  提示: {0}' -f $overview.Warning) -ForegroundColor Yellow }
+    $overview = Get-WinstInstalledListOverview -Context $Context
+    if (-not $overview.Ok) { return 1 }
 
     $items = $overview.Items
     Write-Host ''
@@ -32,7 +40,7 @@ function Write-WinstInstalledList {
     }
 
     $index = 0
-    $hasGrouped = [bool](@($items | Where-Object { [string]$_['Group'] }).Count)
+    $hasGrouped = Test-WinstGroupedItems -Items $items
     $lastGroup = ''
     foreach ($item in $items) {
         $index++

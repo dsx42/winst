@@ -25,7 +25,7 @@ function Expand-WinstInstallerArguments {
         }
     }
 
-    $text = [string]$Template
+    $text = $Template
     $values = @{ '{installDir}' = $InstallDir; '{installRoot}' = $InstallRoot }
     # 从后向前替换原模板的命中点，插入的路径不再作为模板解析。
     $hits = [regex]::Matches($text, '\{installDir\}|\{installRoot\}')

@@ -11,7 +11,7 @@ function Initialize-WinstInstallContext {
         @{ Error; Plan; Id; DisplayName; Type; Version; InstallDir; PkgDir; Install; PlanFreshState; IsDownloadType; PrevEntry;
            Plans; NeedDownload; CompanionNames; CompanionsOnly; Ledger }
     #>
-    param([hashtable]$Context, $Plan, [switch]$DownloadOnly, [switch]$RequireCurrent, [switch]$Quiet)
+    param([hashtable]$Context, $Plan, [string]$SourceName, [switch]$DownloadOnly, [switch]$RequireCurrent, [switch]$Quiet)
 
     $id = Get-EntryString -Entry $Plan -Key 'id'
     $displayName = Get-EntryString -Entry $Plan -Key 'name'
@@ -35,8 +35,8 @@ function Initialize-WinstInstallContext {
     $installDir = Join-WinstPath $Context.InstallRoot $id
     $pkgDir = Join-WinstPath $Context.PkgDir $id
 
-    $install = Get-EntryValue -Entry $Plan -Key 'install' -Default $null
-    $download = Get-EntryValue -Entry $Plan -Key 'download' -Default $null
+    $install = Get-EntryValue -Entry $Plan -Key 'install'
+    $download = Get-EntryValue -Entry $Plan -Key 'download'
     $files = @(Get-EntryArray -Entry $download -Key 'files')
     if ($files.Count -eq 0) {
         return @{ Error = ('{0} 的软件定义里没有可下载的文件' -f $displayName) }
@@ -51,7 +51,7 @@ function Initialize-WinstInstallContext {
     # unchanged（远端无新包）时缓存里那份就是软件源当前这一份，安装 / 更新直接沿用缓存、按缓存版本决策；
     # changed（远端有新包）/ unknown（文件比较没有结论）才重新取包
     $options = Get-WinstState -Name WinstOptions
-    $offline = [bool]($options -and $options.Offline)
+    $offline = $options -and $options.Offline
     $planFreshState = ''
     if (-not $offline) { $planFreshState = Get-EntryString -Entry $Plan -Key 'remoteFresh' }
     $unchangedMainHash = ''
@@ -80,9 +80,10 @@ function Initialize-WinstInstallContext {
     $planArgs = @{
         Context = $Context; Id = $id; ManifestOrigin = Get-EntryString -Entry $Plan -Key 'manifestOrigin'; Files = $files
         FreshMain = $versionFromPackage; UnchangedMainHash = $unchangedMainHash; FreshMainReason = $freshMainReason
-        RequireCurrent = $RequireCurrent
+        RequireCurrent = $RequireCurrent; Browser = Get-EntryBool $download 'browser'
     }
     $plans = @(Get-WinstPackageFilePlans @planArgs -Index $index)
+    Use-WinstBatchDownloads -Context $Context -Plan $Plan -Plans $plans -SourceName $SourceName -PrevEntry $prevEntry
     if (-not $plans[0]['NeedDownload']) {
         $version = Get-EntryString -Entry $prevEntry -Key 'version'
     } elseif ($versionFromPackage) {

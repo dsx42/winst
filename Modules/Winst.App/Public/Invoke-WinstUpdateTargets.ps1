@@ -38,7 +38,8 @@ function Invoke-WinstUpdateTargets {
         [switch]$FilesOnly,
         [switch]$ForceSystemItems,
         [switch]$BatchUpdate,
-        [string]$SourceName = ''
+        [string]$SourceName,
+        $Choices
     )
 
     $result = @{
@@ -60,6 +61,11 @@ function Invoke-WinstUpdateTargets {
     $installedTargets = 0
     $downloadOnlySkipped = 0   # 指定 id 里「仅下载」类型的条数（结尾提示据此改口径）
 
+    $entries = @()
+    $pending = @()
+    $defaults = @{
+        Force = $Force; Yes = $Yes; FilesOnly = $FilesOnly; ForceSystemItems = $ForceSystemItems; SourceName = $SourceName
+    }
     $sourceLookup = @{}
     $counterByAction = @{
         check = 'Updatable'; files = 'Updatable'; latest = 'UpToDate'; newer = 'Unknown'; unknown = 'Unknown'
@@ -68,7 +74,6 @@ function Invoke-WinstUpdateTargets {
     $allTargets = @($targets.Explicit).Count -eq 0
     $batchUpdate = $BatchUpdate -or $allTargets
     foreach ($id in @($targets.TargetIds)) {
-        $itemNetwork = $false
         try {
             $ledger = Get-WinstInstalledApp -State $state -Id $id
             if (-not $ledger) {
@@ -77,25 +82,26 @@ function Invoke-WinstUpdateTargets {
                 continue
             }
             $installedTargets++
+            $settings = $defaults
+            if ($Choices) { $settings = $Choices[$id] }
             $one = Invoke-WinstUpdateEntry -SourceLookup $sourceLookup -Context $Context -Id $id -Ledger $ledger -RowById $targets.RowById `
-                -Check:$Check -DownloadOnly:$DownloadOnly -Force:$Force -Yes:$Yes -Quiet:$Quiet `
-                -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems -BatchUpdate:$batchUpdate -SourceName $SourceName
-            $itemNetwork = $one.Network
-            if ($one.RefreshState) { $state = Read-WinstCommandState -Context $Context }
+                -Check:$Check -DownloadOnly:$DownloadOnly -Quiet:$Quiet -BatchUpdate:$batchUpdate @settings
+            if ($one.Target) { $pending += $one.Target }
         } catch [System.Management.Automation.PipelineStoppedException] { throw
         } catch {
             $result.InternalFailed++
-            $cause = $_.Exception
-            while ($cause) {
-                if ($cause -is [Net.WebException] -or $cause.GetType().FullName -eq 'System.Net.Http.HttpRequestException') { $itemNetwork = $true; break }
-                $cause = $cause.InnerException
-            }
-            $one = New-WinstUpdateEntryResult -Id $id -Name $id -Installed ''
-            $one.Network = $itemNetwork
+            $one = New-WinstUpdateEntryResult -Id $id -Name $id
+            $one.Network = Test-WinstNetworkException -Exception $_.Exception
             $one.Action = 'failed'
             $one.Message = $_.Exception.Message
             if (-not $Quiet) { Write-Host ('  {0}: 处理失败 —— {1}' -f $id, $one.Message) -ForegroundColor Red }
         }
+        $entries += $one
+    }
+
+    if ($pending.Count) { Invoke-WinstInstallBatch -Context $Context -Targets $pending }
+    foreach ($one in $entries) {
+        if ($one.Target) { Complete-WinstUpdateEntry -EntryResult $one }
         if ($one.Network) { $result.Network = $true }
         if ($Quiet) { [void]$result.Entries.Add($one) }
         $result[$counterByAction[$one.Action]]++

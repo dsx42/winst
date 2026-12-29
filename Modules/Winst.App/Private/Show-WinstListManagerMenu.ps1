@@ -1,5 +1,10 @@
 ﻿#Requires -Version 5.1
 
+function Read-WinstManagerInput {
+    try { $answer = Read-Host '  请输入' } catch { return '' }
+    return ([string]$answer).Trim()
+}
+
 function Show-WinstListManagerMenu {
     <#
     .SYNOPSIS

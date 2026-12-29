@@ -17,7 +17,7 @@ function Get-WinstInstallerExpectedDir {
     )
 
     # .msi：winst 自己会在安装命令里补 TARGETDIR=<软件安装目录>（见 Invoke-WinstAppInstall）
-    $download = Get-EntryValue -Entry $Plan -Key 'download' -Default $null
+    $download = Get-EntryValue -Entry $Plan -Key 'download'
     $files = @(Get-EntryArray -Entry $download -Key 'files')
     if ($files.Count -gt 0) {
         $name = Get-EntryString -Entry $files[0] -Key 'name'

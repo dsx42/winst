@@ -33,7 +33,7 @@ function Get-SourcePageHtml {
     }
 
     try {
-        $response = Invoke-WinstHttpRequest -Uri $PageUrl -Context $Context -Headers (Get-WinstBrowserHeaders)
+        $response = Invoke-WinstHttpRequest -Uri $PageUrl -Context $Context -Headers (Get-WinstBrowserHeaders -Uri $PageUrl)
     } catch {
         $result.Error = ('无法打开{0} {1}：{2}' -f $Label, $PageUrl, $_.Exception.Message)
         return $result

@@ -90,8 +90,7 @@ function Get-WinstBrowserPageHtmlByDevTools {
     }
 
     if (-not $result.Ok) {
-        $result.Error = $lastError
-        if (@($attempts).Count -gt 1) { $result.Error = ('{0}（直连与代理均失败）' -f $lastError) }
+        $result.Error = if ($attempts.Count -gt 1) { '{0}（直连与代理均失败）' -f $lastError } else { $lastError }
     }
     return $result
 }

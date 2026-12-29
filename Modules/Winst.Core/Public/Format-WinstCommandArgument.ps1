@@ -12,14 +12,13 @@ function Format-WinstCommandArgument {
     #>
     param([string]$Value)
 
-    $text = [string]$Value
-    if ($text -eq '') { return '""' }
-    if ($text -notmatch '[\s"]') { return $text }
+    if ($Value -eq '') { return '""' }
+    if ($Value -notmatch '[\s"]') { return $Value }
 
     $builder = New-Object 'System.Text.StringBuilder'
     $null = $builder.Append('"')
     $slashes = 0
-    foreach ($ch in $text.ToCharArray()) {
+    foreach ($ch in $Value.ToCharArray()) {
         if ($ch -eq '\') {
             $slashes++
             continue

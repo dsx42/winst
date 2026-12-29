@@ -8,7 +8,7 @@ function Get-WinstRecordedHash {
     param($Entry, [string]$FileName)
 
     if ($null -eq $Entry -or -not $FileName) { return '' }
-    $hashObj = Get-EntryValue -Entry $Entry -Key 'hashes' -Default $null
+    $hashObj = Get-EntryValue -Entry $Entry -Key 'hashes'
     if ($null -eq $hashObj) { return '' }
     if ($hashObj -is [System.Collections.IDictionary]) {
         return ([string]$hashObj[(Get-WinstFileMapKey -Map $hashObj -Name $FileName)]).ToLowerInvariant()

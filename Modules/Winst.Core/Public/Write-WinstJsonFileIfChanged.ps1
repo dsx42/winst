@@ -13,7 +13,7 @@ function Write-WinstJsonFileIfChanged {
         [Parameter(Mandatory = $true)]$InputObject
     )
 
-    $content = ConvertTo-WinstJson -InputObject $InputObject -Depth 12
+    $content = ConvertTo-WinstJson -InputObject $InputObject
     if (Test-Path -LiteralPath $Path -PathType Leaf) {
         $existingText = [IO.File]::ReadAllText($Path)
         if ([string]::Equals($existingText, $content, [StringComparison]::Ordinal)) { return $false }

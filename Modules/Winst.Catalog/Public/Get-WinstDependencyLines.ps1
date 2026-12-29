@@ -12,7 +12,7 @@ function Get-WinstDependencyLines {
           - 未安装（将安装 x）——软件源里有可用版本时带上将安装的版本；
           - 已安装 x，已是最新 / 已安装 x，可更新到 y / 已安装 x（软件源里没有可用版本）；
           - 已安装（版本未知）——台账里没有版本号；
-          - 依赖不存在或没有可用计划时说明「安装时会跳过」，有效的版本待定计划仍可安装。
+          - 依赖不存在或没有可用计划时说明处理条件，有效的版本待定计划仍可安装。
         间接依赖标出经由谁。`download` 类型（只下载软件包、不安装到电脑）不处理依赖，返回空列表。
     .OUTPUTS
         @( @{ Text; Color; Id } )：一行一条（Text 不含缩进），Color 为 Write-Host 颜色名，
@@ -22,12 +22,12 @@ function Get-WinstDependencyLines {
         [Parameter(Mandatory = $true)][hashtable]$Context,
         [Parameter(Mandatory = $true)][string]$Id,
         [string]$Type,
-        $Plan = $null,
-        $StateRead = $null
+        $Plan,
+        $StateRead
     )
 
     $lines = New-Object 'System.Collections.Generic.List[object]'
-    if (([string]$Type).Trim().ToLowerInvariant() -eq 'download') { return @() }
+    if ($Type.Trim().ToLowerInvariant() -eq 'download') { return @() }
 
     $index = Get-WinstDependencyIndex -Context $Context
     if (-not $index['Deps'].Contains($Id)) { return $lines }
@@ -86,7 +86,7 @@ function Get-WinstDependencyLines {
         }
 
         if (-not $depBest -or -not $depBest['Plan']) {
-            $status += '（依赖不可用，软件源里没有可用的安装计划，安装时会跳过）'
+            $status += '（没有可用的安装计划，未安装此依赖时无法继续）'
             $color = 'DarkYellow'
         } elseif (-not $ledger -and -not $targetVersion) {
             $status = '未安装（版本待定，按可用计划安装）'
@@ -100,7 +100,7 @@ function Get-WinstDependencyLines {
     }
 
     foreach ($miss in @($resolved.Missing)) {
-        $lines.Add(@{ Text = ('{0}：软件源里没有这个依赖，安装时会跳过' -f [string]$miss['Id']); Color = 'DarkYellow'; Id = [string]$miss['Id'] })
+        $lines.Add(@{ Text = ('{0}：软件源里没有这个依赖，未安装此依赖时无法继续' -f [string]$miss['Id']); Color = 'DarkYellow'; Id = [string]$miss['Id'] })
     }
 
     return @($lines.ToArray())

@@ -19,7 +19,7 @@ function Complete-WinstInstallPlan {
     $desktop = $false
     $startMenu = $false
     $detectBlock = [ordered]@{ method = 'none' }
-    if ($type -ne 'installer' -and $type -ne 'download') {
+    if ($type -notin @('installer', 'download')) {
         $copyResult = New-WinstPlanCopyBlock -Entry $Entry -Version $version
         if ($copyResult.Error) { $plan['error'] = $copyResult.Error; return $plan }
         $copyList = @($copyResult.Items)

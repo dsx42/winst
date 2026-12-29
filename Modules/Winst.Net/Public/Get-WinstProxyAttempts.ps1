@@ -36,8 +36,10 @@ function Get-WinstProxyAttempts {
     param([hashtable]$Context, [switch]$Download)
 
     $proxy = ''
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Proxy) {
-        $proxy = ([string](Get-WinstState -Name WinstOptions).Proxy).Trim()
+    $options = Get-WinstState -Name WinstOptions
+    $explicitProxy = $options -and $options.Proxy
+    if ($explicitProxy) {
+        $proxy = ([string]$options.Proxy).Trim()
     } elseif ($Context) {
         $proxy = ([string](Get-ConfigValue -Config $Context.Config -Key 'proxy')).Trim()
     }
@@ -48,28 +50,11 @@ function Get-WinstProxyAttempts {
         if ($configured) { $mode = $configured.Trim().ToLowerInvariant() }
     }
     # 显式传了 --proxy：即使配置为 off 也按「始终走代理」处理（用户当次意图优先）
-    if ($proxy -and (Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Proxy -and $mode -eq 'off') { $mode = 'always' }
+    if ($proxy -and $explicitProxy -and $mode -eq 'off') { $mode = 'always' }
 
-    # 没配显式代理地址时四种模式都使用系统默认连接。
-    if (-not $proxy) { return @('') }
-
-    $attempts = @()
-    if ($mode -eq 'off') {
-        $attempts += ''
-    } elseif ($mode -eq 'always') {
-        $attempts += $proxy
-    } elseif ($mode -eq 'download-direct') {
-        if ($Download) {
-            # 下载：先按系统默认连接，失败再用显式代理。
-            $attempts += ''
-            $attempts += $proxy
-        } else {
-            # 其它请求直接使用显式代理。
-            $attempts += $proxy
-        }
-    } else {
-        $attempts += ''
-        $attempts += $proxy
+    if (-not $proxy -or $mode -eq 'off') { return @('') }
+    if ($mode -eq 'always' -or ($mode -eq 'download-direct' -and -not $Download)) {
+        return @($proxy)
     }
-    return $attempts
+    return @('', $proxy)
 }

@@ -129,7 +129,8 @@ function Invoke-WinstListEditFlow {
         }
     }
 
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
     $saved = Save-WinstList -Path $targetPath -CommentLines @($existing.CommentLines) -Ids @($order) `
         -VersionById $versionById -DryRun:$dryRun
     Write-Host ''

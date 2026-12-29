@@ -27,7 +27,7 @@ function Show-WinstInstallTargetConfirm {
     $text = Read-WinstAnswerText -Prompt '  请输入（y = 继续，s = 刷新软件源）'
 
     if ($text -ieq 's') { return @{ Proceed = $false; Refresh = $true } }
-    if ($text -notmatch '^(?i)y(es)?$') {
+    if ($text -notmatch '^y(es)?$') {
         Write-Host '  已取消。' -ForegroundColor DarkGray
         return @{ Proceed = $false; Refresh = $false }
     }

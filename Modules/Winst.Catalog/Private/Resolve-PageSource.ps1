@@ -22,7 +22,7 @@ function Resolve-PageSource {
     param([hashtable]$Context, $Entry, [Collections.ArrayList]$Sessions)
 
     $result = New-SourceResolveResult -Kind 'page'
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     $pageUrl = (Get-EntryString -Entry $source -Key 'pageUrl').Trim()
     if (-not $pageUrl) {
         $result.Error = '软件源里没有填写下载页地址（source.pageUrl）'

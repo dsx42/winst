@@ -14,7 +14,7 @@ function Get-SourceFileLocator {
                     可与 file 组合——用文件名规则在多个候选条目里挑出要下载的那一个。
           urlXPath —— xml 源专属：相对于选中记录读取下载地址。
     #>
-    param($Item, [string]$Kind = '')
+    param($Item, [string]$Kind)
 
     $url = (Get-EntryString -Entry $Item -Key 'url').Trim()
     $pattern = (Get-EntryString -Entry $Item -Key 'file').Trim()
@@ -45,7 +45,6 @@ function Get-SourceFileLocator {
     }
     if ($kindText -in 'json', 'yaml' -and $pattern -and -not $urlKey) {
         $result.Error = '接口源里只写 file（文件名匹配规则）无法定位安装包，请同时写出它在接口里的字段名（urlKey）'
-        return $result
     }
     return $result
 }

@@ -22,13 +22,11 @@ function Get-WinstEnvironmentInstance {
     # 一次安装约 2N 次调用，而 Win32_Environment 全量枚举每次都是几百毫秒级。
     # 写入侧（Set / Remove-WinstEnvironmentVariableEx）立即失效，TTL 只兜底外部修改。
     try {
-        $cacheValid = $false
-        if ((Get-WinstState -Name WinstEnvironmentCache)) {
-            $age = ((Get-Date) - [datetime](Get-WinstState -Name WinstEnvironmentCache)['At']).TotalSeconds
-            if ($age -ge 0 -and $age -lt 15) { $cacheValid = $true }
-        }
-        if ($cacheValid) {
-            $instances = @((Get-WinstState -Name WinstEnvironmentCache)['Items'])
+        $age = -1
+        $cache = Get-WinstState -Name WinstEnvironmentCache
+        if ($cache) { $age = ((Get-Date) - [datetime]$cache['At']).TotalSeconds }
+        if ($age -ge 0 -and $age -lt 15) {
+            $instances = @($cache['Items'])
         } else {
             $instances = @(Get-CimInstance -ClassName Win32_Environment -ErrorAction Stop)
             $null = Set-WinstState -Name WinstEnvironmentCache -Value (@{ At = (Get-Date); Items = $instances })

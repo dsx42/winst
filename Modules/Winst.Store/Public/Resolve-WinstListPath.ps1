@@ -28,7 +28,7 @@ function Resolve-WinstListPath {
             try { $full = (Join-WinstPath (Get-Location).Path $full) } catch { }
         }
         if ($full.EndsWith('.') -or $full.EndsWith(' ')) { return @{ Ok = $false; Error = '清单文件名不能以点或空格结尾。'; Path = '' } }
-        if ($full -notmatch '(?i)\.list$') { $full = $full + '.list' }
+        if ($full -notmatch '\.list$') { $full = $full + '.list' }
         try { $full = [IO.Path]::GetFullPath($full) } catch {
             return @{ Ok = $false; Error = '清单文件路径不合法。'; Path = '' }
         }

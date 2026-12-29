@@ -12,13 +12,14 @@ function Get-WinstListItems {
         [Parameter(Mandatory = $true)][string]$Path,
         [switch]$RefreshSources,
         [switch]$ListOnly,
-        [switch]$BundleInstall
+        [switch]$BundleInstall,
+        [switch]$RejectVersionConflict
     )
 
     $result = @{ Ok = $false; Error = ''; Warning = ''; Exists = $false
                  BadLines = @(); Items = @(); Lookup = $null; Refresh = $null }
 
-    $read = Read-WinstList -Path $Path
+    $read = Read-WinstList -Path $Path -RejectVersionConflict:$RejectVersionConflict
     if (-not $read.Ok) {
         $result.Error = $read.Error
         return $result

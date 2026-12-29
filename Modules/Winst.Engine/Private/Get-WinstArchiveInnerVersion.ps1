@@ -19,7 +19,7 @@ function Get-WinstArchiveInnerVersion {
     )
 
     $result = @{ Ok = $false; Version = ''; MatchedPath = ''; Error = '' }
-    $pathGlob = ([string](Get-EntryString -Entry $Spec -Key 'path')).Trim()
+    $pathGlob = (Get-EntryString -Entry $Spec -Key 'path').Trim()
     if (-not $pathGlob) {
         $result.Error = 'packageVersion 规格里没有 path（最内层压缩包里的条目路径通配）'
         return $result
@@ -31,7 +31,7 @@ function Get-WinstArchiveInnerVersion {
     $workDir = ''
     try {
         $listArchive = $PackagePath
-        $innerGlob = ([string](Get-EntryString -Entry $Spec -Key 'inner')).Trim()
+        $innerGlob = (Get-EntryString -Entry $Spec -Key 'inner').Trim()
         if ($innerGlob) {
             $workDir = Join-WinstPath ([IO.Path]::GetTempPath()) ('winst-pkgver-' + [guid]::NewGuid().ToString('N'))
             # 外层包里先找到内层压缩包（按文件名通配，取第一个命中），取出来才能列它的内容
@@ -80,7 +80,7 @@ function Get-WinstArchiveInnerVersion {
 
         $baseName = Split-Path ($matched.TrimEnd('\', '/')) -Leaf
         $version = Get-WinstVersionFromText -Text $baseName `
-            -Kind ([string](Get-EntryString -Entry $Spec -Key 'kind')).Trim() `
+            -Kind (Get-EntryString -Entry $Spec -Key 'kind').Trim() `
             -Between @(Get-EntryArray -Entry $Spec -Key 'between')
         if (-not $version) { $version = Get-WinstFirstVersionLike -Text $baseName }
         if (-not $version) {

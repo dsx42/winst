@@ -8,7 +8,7 @@ function Write-WinstPlanUninstallStage {
     param($Plan, [hashtable]$View)
 
     $installDir = $View.InstallDir
-    $uninstall = Get-EntryValue -Entry $Plan -Key 'uninstall' -Default $null
+    $uninstall = Get-EntryValue -Entry $Plan -Key 'uninstall'
     $uninstallLines = @()
     switch (Get-EntryString -Entry $uninstall -Key 'method') {
         'portable-dir' {

@@ -57,7 +57,6 @@ function Set-WinstState {
         [Parameter(Mandatory = $true)]
         [string]$Name,
 
-        [Parameter(Mandatory = $false)]
         [AllowNull()]
         [object]$Value
     )

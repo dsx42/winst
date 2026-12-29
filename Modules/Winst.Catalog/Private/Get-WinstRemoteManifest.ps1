@@ -72,7 +72,7 @@ function Get-WinstRemoteManifest {
             $content = Invoke-WinstHttpGet -Uri $targetUrl -Context $Context -NoCache
         } catch {
             try { $statusCode = [int]$_.Exception.Response.StatusCode } catch { $statusCode = 0 }
-            if ($statusCode -eq 404 -or $statusCode -eq 410) {
+            if ($statusCode -in @(404, 410)) {
                 $out.Message = ('清单文件不存在（HTTP {0}）: {1}；请确认仓库根目录有 manifest.json，或改用仓库内清单文件的完整地址' -f $statusCode, $targetUrl)
             } else {
                 $out.Network = $true

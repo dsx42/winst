@@ -5,7 +5,7 @@ function Save-WinstFileWithHttp {
     .SYNOPSIS
         下载引擎首次引导时，经指定连接将文件直接下载到本次暂存位置。
     #>
-    param([uri]$Uri, [string]$OutFile, [hashtable]$Headers, [string]$ProxyUrl, [scriptblock]$OnProgress)
+    param([uri]$Uri, [string]$OutFile, [hashtable]$Headers, [string]$ProxyUrl, [scriptblock]$OnProgress, $PastedFile)
 
     $response = $null
     $file = $null
@@ -28,6 +28,15 @@ function Save-WinstFileWithHttp {
             }
         }
         $response = $request.GetResponse()
+        if ($PastedFile) {
+            # 引导下载发出的是完整 GET，不能将分段响应当作完整安装包。
+            if ([int]$response.StatusCode -ne 200 -or $response.Headers['Content-Range']) {
+                return @{ Ok = $false; FailureKind = 'Input'; Error = '完整文件请求收到无效的分段响应' }
+            }
+            $problem = Get-WinstPastedResponseError -Response $response -PageUrl $PastedFile.pageUrl `
+                -LandingUrl $PastedFile.url -FileName $PastedFile.sourceFileName
+            if ($problem) { return @{ Ok = $false; FailureKind = 'Input'; Error = $problem } }
+        }
         $stream = $response.GetResponseStream()
         $kind = 'Disk'
         $file = [IO.File]::Open($OutFile, 'Create', 'Write', 'None')
@@ -62,8 +71,7 @@ function Save-WinstFileWithHttp {
         return @{ Ok = $true }
     } catch {
         $statusCode = 0
-        $cause = $_.Exception
-        while ($cause.InnerException -and $cause -isnot [Net.WebException]) { $cause = $cause.InnerException }
+        $cause = Get-WinstHttpFailureCause -Exception $_.Exception
         if ($cause -is [Net.WebException]) {
             if ($cause.Response -is [Net.HttpWebResponse]) {
                 $kind = 'Http'

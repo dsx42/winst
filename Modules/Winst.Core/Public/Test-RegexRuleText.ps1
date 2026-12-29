@@ -7,5 +7,5 @@ function Test-RegexRuleText {
     #>
     param([string]$Rule)
 
-    return (([string]$Rule).TrimStart() -match '^(?i)re:')
+    return ($Rule.TrimStart() -match '^re:')
 }

@@ -24,23 +24,15 @@ function Update-WinstSelfIfOutdated {
         [Parameter(Mandatory = $true)][hashtable]$Context
     )
 
-    if ((Get-WinstState -Name WinstOptions) -and
-        ((Get-WinstState -Name WinstOptions).Offline -or (Get-WinstState -Name WinstOptions).DryRun)) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and ($options.Offline -or $options.DryRun)) {
         return
     }
 
-    $entry = Get-WinstInstalledApp -State (Read-WinstState -InstallRoot $Context.InstallRoot).State -Id 'winst'
-    if (-not $entry) { return }
-
-    $installedVersion = Get-EntryString -Entry $entry -Key 'version'
-    if (-not $installedVersion -or $installedVersion -ieq 'unknown') { return }
-
-    $resolved = Get-WinstManifestAppPlan -Context $Context -Id 'winst' -PreferSource (Get-WinstOfficialManifestName)
-    if (-not $resolved.Ok) { return }
-
-    $latest = Get-EntryString -Entry $resolved.Plan -Key 'version'
-    if (-not $latest -or $latest -ieq 'unknown') { return }
-    if ((Compare-WinstVersion -A $latest -B $installedVersion) -le 0) { return }
+    $update = Get-WinstToolUpdate -Context $Context -Id 'winst'
+    if (-not $update) { return }
+    $installedVersion = $update.InstalledVersion
+    $latest = $update.Latest
 
     Write-Host ('  检测到 winst 有新版本（{0} → {1}），正在自动更新 …' -f $installedVersion, $latest) -ForegroundColor Gray
 

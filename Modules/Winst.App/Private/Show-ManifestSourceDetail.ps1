@@ -24,7 +24,7 @@ function Show-ManifestSourceDetail {
     Write-Host ''
 
     # 详情页不显示编号：这里只有这一个源，编号没有意义
-    Write-ManifestSourceInfo -Context $Context -Source $Source -Index 0
+    Write-ManifestSourceInfo -Context $Context -Source $Source
 
     Write-Host ''
     Write-Host '  r) 刷新这个软件源（重新读取清单，获取各软件的可用版本；不会安装软件）' -ForegroundColor White

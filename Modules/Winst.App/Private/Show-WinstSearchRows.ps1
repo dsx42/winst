@@ -1,5 +1,33 @@
 ﻿#Requires -Version 5.1
 
+function Test-WinstGroupedItems {
+    param($Items)
+
+    foreach ($item in $Items) {
+        if ([string]$item['Group']) { return $true }
+    }
+    return $false
+}
+
+function Write-WinstSearchRows {
+    # 菜单和命令行共用搜索行，返回仅下载的软件数供命令行汇总。
+    param($Rows, [hashtable]$Context, [hashtable]$State)
+
+    $index = 0
+    $downloadTypeCount = 0
+    $hasGrouped = Test-WinstGroupedItems -Items $Rows
+    $cacheIndex = (Read-WinstCacheIndex -PkgDir $Context.PkgDir).Index
+    $lastGroup = ''
+    foreach ($row in $Rows) {
+        $index++
+        $lastGroup = Write-WinstGroupHeading -Group ([string]$row['Group']) -LastGroup $lastGroup -ShowUngrouped:$hasGrouped
+        $view = Get-WinstSearchRowView -Row $row -State $State -Context $Context -CacheIndex $cacheIndex
+        Write-WinstSearchRow -Item $view -Number $index
+        if ($view.Type -eq 'download') { $downloadTypeCount++ }
+    }
+    return $downloadTypeCount
+}
+
 function Show-WinstSearchRows {
     <#
     .SYNOPSIS
@@ -20,15 +48,7 @@ function Show-WinstSearchRows {
     Write-Host ''
     $summaryText = ('共 {0} 个软件' -f $rows.Count)
     Write-Host ('  {0}' -f $summaryText) -ForegroundColor DarkGray
-    $hasGrouped = [bool](@($rows | Where-Object { [string]$_['Group'] }).Count)
-    $cacheIndex = (Read-WinstCacheIndex -PkgDir $Context.PkgDir).Index
-    $lastGroup = ''
-    for ($i = 0; $i -lt $rows.Count; $i++) {
-        $row = $rows[$i]
-        $lastGroup = Write-WinstGroupHeading -Group ([string]$row['Group']) -LastGroup $lastGroup -ShowUngrouped:$hasGrouped
-        $view = Get-WinstSearchRowView -Row $row -State $State -Context $Context -CacheIndex $cacheIndex
-        Write-WinstSearchRow -Item $view -Number ($i + 1)
-    }
+    $null = Write-WinstSearchRows -Rows $rows -Context $Context -State $State
 
     # 底部再给一份统计（与顶部同一句），滚到列表末尾不用翻回顶部
     Write-Host ('  {0}' -f $summaryText) -ForegroundColor DarkGray

@@ -37,11 +37,13 @@ function Initialize-WinstState {
     $defaults = @{
         WinstScriptPath = ''
         WinstScriptDir = ''
+        WinstProductVersion = $null
         WinstProtectedDirectoryPaths = $null
         WinstMenuMode = $false
         WinstQuitRequested = $false
         WinstSkipMenuPause = $false
         WinstOptions = $null
+        WinstDownloadBatch = $null
         WinstConfigCorruptReported = $false
         WinstAllAppsCache = $null
         WinstSearchCatalogCache = $null
@@ -60,6 +62,7 @@ function Initialize-WinstState {
     }
 
     $comparers = @{
+        WinstBrowserUserAgents = [StringComparer]::OrdinalIgnoreCase
         WinstPageDownloadHeaders = [StringComparer]::Ordinal
         WinstHttpCache = [StringComparer]::Ordinal
         WinstJsonCache = [StringComparer]::OrdinalIgnoreCase
@@ -117,6 +120,6 @@ function Set-WinstScriptLocation {
         [string]$Directory
     )
 
-    $null = Set-WinstState -Name 'WinstScriptPath' -Value ([string]$ScriptPath)
-    $null = Set-WinstState -Name 'WinstScriptDir' -Value ([string]$Directory)
+    $null = Set-WinstState -Name 'WinstScriptPath' -Value $ScriptPath
+    $null = Set-WinstState -Name 'WinstScriptDir' -Value $Directory
 }

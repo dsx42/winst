@@ -12,7 +12,7 @@ function Get-JsonKeySegments {
     param([string]$Key)
 
     $segments = @()
-    $rest = [string]$Key
+    $rest = $Key
     while ($rest.Length -gt 0) {
         if ($rest[0] -eq "'") {
             $end = $rest.IndexOf("'", 1)

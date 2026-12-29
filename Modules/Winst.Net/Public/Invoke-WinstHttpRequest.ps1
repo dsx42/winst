@@ -15,19 +15,20 @@ function Invoke-WinstHttpRequest {
         [Parameter(Mandatory = $true)]
         [string]$Uri,
         [hashtable]$Context,
-        [hashtable]$Headers = $null,
+        [hashtable]$Headers,
         [string]$Method = 'Get',
         [switch]$NoCache,
         [switch]$TextOnly
     )
 
+    $options = Get-WinstState -Name WinstOptions
     $cacheKey = ''
     if (-not $NoCache) {
         # -NoCache 时不构造缓存键（键里要排序请求头，纯属白算）
         $cacheKey = Get-WinstHttpCacheKey -Uri $Uri -Headers $Headers -Method $Method
         $cached = Get-WinstHttpCacheEntry -Key $cacheKey
         if ($cached) {
-            if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+            if ($options -and $options.Verbose) {
                 $age = ([DateTime]::Now - $cached.At).TotalSeconds
                 Write-Host ('  [verbose] 命中进程内缓存（{0} 秒前）: {1}' -f [int]$age, $Uri) -ForegroundColor DarkGray
             }
@@ -45,7 +46,7 @@ function Invoke-WinstHttpRequest {
         try {
             $params = New-WinstHttpRequestParameters -Uri $Uri -TimeoutSec 30 -Method $Method -Headers $Headers -Proxy $currentProxy
 
-            if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+            if ($options -and $options.Verbose) {
                 $headerNote = ''
                 if ($Headers -and $Headers.Count -gt 0 -and $Headers.ContainsKey('User-Agent')) { $headerNote = '（浏览器式请求头）' }
                 if ($currentProxy) {
@@ -75,7 +76,7 @@ function Invoke-WinstHttpRequest {
                 $finalUri = ''
             }
 
-            if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+            if ($options -and $options.Verbose) {
                 $preview = $text
                 if ($preview.Length -gt 120) { $preview = $preview.Substring(0, 120) + '…' }
                 $preview = $preview -replace '\s+', ' '
@@ -86,7 +87,7 @@ function Invoke-WinstHttpRequest {
             return @{ Content = $text; Links = $links; FinalUri = $finalUri }
         } catch {
             $lastError = $_
-            if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+            if ($options -and $options.Verbose) {
                 Write-Host ('  [verbose] 请求失败: {0}' -f $_.Exception.Message) -ForegroundColor DarkGray
             }
         }

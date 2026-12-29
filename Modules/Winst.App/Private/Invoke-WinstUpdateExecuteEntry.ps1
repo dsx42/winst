@@ -3,7 +3,7 @@
 function Invoke-WinstUpdateExecuteEntry {
     <#
     .SYNOPSIS
-        执行更新：保护规则（不自动降级 / external 只报告）→ 按检查选定的来源复用安装流程。
+        更新准备：保护规则（不自动降级 / external 只报告）→ 按检查选定的来源复用安装流程。
     #>
     param([hashtable]$Context, [string]$Id, $Row, $Ledger, $Snap, $EntryResult, [string]$InstalledVersion,
         [string]$DisplayName, [switch]$DownloadOnly, [switch]$Force, [switch]$Yes,
@@ -77,7 +77,7 @@ function Invoke-WinstUpdateExecuteEntry {
         return
     }
 
-    # 执行：复用安装流程（含升级提示、确认、运行中软件处理与台账写入）
+    # 确认来源与更新范围，待整批准备完成后执行
     Write-Host ''
     Write-Host ('  —— {0}（{1}）——' -f $DisplayName, $Id) -ForegroundColor Cyan
     if ($FilesOnly) {
@@ -85,28 +85,6 @@ function Invoke-WinstUpdateExecuteEntry {
     } elseif ((-not $ForceSystemItems) -and [bool](Get-ConfigValue -Config $Context.Config -Key 'updateFilesOnly' -Default $true)) {
         Write-Host '    只更新文件：环境变量 / PATH 保持原样；快捷方式只修正不新建' -ForegroundColor DarkGray
     }
-    $one = Invoke-WinstInstallTarget -Context $Context -Row $Row -Force:$forceThisItem -DownloadOnly:$DownloadOnly `
+    $EntryResult.Target = New-WinstInstallTarget -Context $Context -Row $Row -Force:$forceThisItem -DownloadOnly:$DownloadOnly `
         -Yes:$Yes -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems
-
-    if ($one.Cancelled) {
-        $EntryResult.Action = 'cancelled'
-    } elseif (-not $one.Ok) {
-        $EntryResult.Network = [bool]$one.Network
-        $EntryResult.Action = 'failed'
-        # 失败原因就地打印过就不再重复；没有的话在这里补一句，否则汇总只剩「失败 1」
-        if (-not [bool]$one.FailureShown) {
-            $reason = [string]$one.Error
-            if (-not $reason) { $reason = [string]$one.Message }
-            if (-not $reason) { $reason = '未知原因' }
-            Write-Host ''
-            Write-Host ('  {0}: 更新失败 —— {1}' -f $DisplayName, $reason) -ForegroundColor Red
-        }
-    } elseif ($one.Skipped) {
-        $EntryResult.Action = 'skipped'
-    } else {
-        $EntryResult.Action = 'updated'
-    }
-
-    # 更新后重读安装记录，后续条目按最新状态处理
-    $EntryResult.RefreshState = $true
 }

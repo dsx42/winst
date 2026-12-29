@@ -23,6 +23,5 @@ function Test-WinstBotChallengeResponse {
     if ($null -eq $headers) { return $false }
 
     try { $mitigated = [string]$headers['Cf-Mitigated'] } catch { $mitigated = '' }
-    if ($mitigated -and $mitigated.Trim() -eq 'challenge') { return $true }
-    return $false
+    return $mitigated -and $mitigated.Trim() -eq 'challenge'
 }

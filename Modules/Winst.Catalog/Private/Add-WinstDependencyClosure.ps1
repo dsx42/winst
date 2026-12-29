@@ -6,7 +6,7 @@ function Add-WinstDependencyClosure {
         Resolve-WinstDependencyOrder 的内部递归：后序遍历依赖，产出「依赖在前」的顺序。
     .DESCRIPTION
         Done / Visiting 两个集合分别承担「已完成」与「正在展开」，依赖成环时跳过，不会无限递归；
-        软件源里不存在的依赖 id 记入 Missing（只记一次），由调用方提示后跳过。
+        软件源里不存在的依赖 id 记入 Missing（只记一次），由调用方按安装状态处理。
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$State,

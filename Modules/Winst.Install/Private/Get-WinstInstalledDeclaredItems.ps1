@@ -45,7 +45,7 @@ function Get-WinstInstalledDeclaredItems {
 
     $plan = Get-WinstLockedPlan -Context $Context -Id $Id -SourceName (Get-EntryString -Entry $Entry -Key 'manifestOrigin')
     if ($plan) {
-        foreach ($pair in @(Get-EntryKeyValuePairs -Entry (Get-EntryValue -Entry $plan -Key 'env' -Default $null))) {
+        foreach ($pair in @(Get-EntryKeyValuePairs -Entry (Get-EntryValue -Entry $plan -Key 'env'))) {
             $name = ([string]$pair['Key']).Trim()
             if (-not $name) { continue }
             $value = Expand-PlanPlaceholders -Value ([string]$pair['Value']) -InstallDir $installDir -InstallRoot $Context.InstallRoot
@@ -59,7 +59,7 @@ function Get-WinstInstalledDeclaredItems {
         foreach ($item in @(Get-EntryArray -Entry $plan -Key 'addToPath')) {
             $text = [string]$item
             if (-not $text) { continue }
-            if ($text -ieq 'true' -or $text -ieq '{installDir}') { $text = $installDir }
+            if ($text -in @('true', '{installDir}')) { $text = $installDir }
             else { $text = Expand-PlanPlaceholders -Value $text -InstallDir $installDir -InstallRoot $Context.InstallRoot }
             if (-not $text) { continue }
             $key = $text + '|' + $scope

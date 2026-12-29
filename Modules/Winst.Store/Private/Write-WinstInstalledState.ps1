@@ -7,7 +7,7 @@ function Write-WinstInstalledState {
         installed     = $installed
     }
     $path = Get-WinstStatePath -InstallRoot $InstallRoot
-    Write-FileAtomic -Path $path -Content (ConvertTo-WinstJson -InputObject $obj -Depth 12)
+    Write-FileAtomic -Path $path -Content (ConvertTo-WinstJson -InputObject $obj)
 
     # 安装或卸载会改变系统状态，后续查询需要重新读取。
     Reset-WinstSystemCache

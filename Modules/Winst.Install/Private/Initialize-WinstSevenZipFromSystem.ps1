@@ -47,7 +47,7 @@ function Initialize-WinstSevenZipFromSystem {
             throw '系统 7-Zip 目录与引擎目录重叠，拒绝清理系统安装'
         }
         if (-not $Quiet) { Write-Host ('    正在借助系统 7-Zip 解压引导包：{0}' -f $found.Dir) -ForegroundColor Gray }
-        $install = Get-EntryValue -Entry $Plan -Key 'install' -Default $null
+        $install = Get-EntryValue -Entry $Plan -Key 'install'
         return (Expand-WinstArchiveLayout -Context $Context -ArchivePath $ArchivePath -DestDir $target `
             -StripTopDir (Get-EntryValue -Entry $install -Key 'stripTopDir' -Default $true) `
             -ExtractFiles @(Get-EntryArray -Entry $install -Key 'extractFiles') `

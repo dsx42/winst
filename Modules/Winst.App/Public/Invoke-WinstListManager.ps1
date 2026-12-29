@@ -26,13 +26,9 @@ function Invoke-WinstListManager {
         Clear-ScreenSafe
         $files = @(Show-WinstListManagerMenu -Context $Context)
 
-        try { $answer = Read-Host '  请输入' } catch { $answer = $null }
-        $text = ([string]$answer).Trim()
-
-        # 回车与 b 同义：返回上一级（新建清单靠输入文件名，回车不等于「新建默认清单」）
-        if (-not $text) { return }
-        if ((Test-WinstQuitKey -Text $text)) { Set-WinstQuit; return }
-        if ($text -ieq 'b') { return }
+        $text = Read-WinstManagerInput
+        if (-not $text -or $text -ieq 'b') { return }
+        if (Test-WinstQuitKey -Text $text) { Set-WinstQuit; return }
 
         # —— 输入编号：查看这份清单，随后可编辑 / 删除 ——
         $number = 0
@@ -68,7 +64,8 @@ function Invoke-WinstListManager {
                 continue
             }
             if ($subText -ieq 'd') {
-                $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
+                $options = Get-WinstState -Name WinstOptions
+                $dryRun = $options -and $options.DryRun
                 Write-Host ''
                 if ($dryRun) {
                     Write-Host ('  （预览）将删除清单: {0}（--dry-run 不落盘）' -f $targetPath) -ForegroundColor DarkYellow

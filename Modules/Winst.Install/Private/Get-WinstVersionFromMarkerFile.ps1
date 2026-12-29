@@ -17,11 +17,8 @@ function Get-WinstVersionFromMarkerFile {
         [hashtable]$Result
     )
 
-    $probe = Resolve-WinstDetectFiles -Context $Context -Detect $Detect -InstallDir $InstallDir
-    if (-not $probe.Ok) { return }
-    $Result.Found = $true
-
-    foreach ($file in @($probe.Files)) {
+    $files = @(Resolve-WinstDetectFiles -Context $Context -Detect $Detect -InstallDir $InstallDir -Result $Result)
+    foreach ($file in $files) {
         try { $text = Get-Content -LiteralPath $file.FullName -Raw -ErrorAction SilentlyContinue } catch { $text = '' }
         # 标记文件内容常常就是版本号本身 → 无条件兜底（-Fallback always）
         $one = @{ Ok = $false; Version = ''; Detail = '' }

@@ -53,9 +53,10 @@ function Show-WinstSoftwareRows {
             Write-WinstInstalledStateLine -Item $item
 
             # —— 第 3 行：下载状态 ——
+            $isDownload = [string]$item['Type'] -eq 'download'
             Write-Host '     下载:   ' -NoNewline -ForegroundColor Gray
             if (-not [bool]$item['CacheHas']) {
-                if ([string]$item['Type'] -eq 'download') {
+                if ($isDownload) {
                     Write-Host '未下载（下载软件包后会保存到安装包位置）' -NoNewline -ForegroundColor DarkGray
                 } else {
                     Write-Host '未下载（安装 / 更新时会自动下载）' -NoNewline -ForegroundColor DarkGray
@@ -63,13 +64,10 @@ function Show-WinstSoftwareRows {
             } else {
                 Write-Host ('已下载包 {0} · {1} · {2} 个文件' -f [string]$item['CacheVersionText'], [string]$item['CacheSizeText'], [int]$item['CacheFileCount']) -NoNewline -ForegroundColor Gray
                 $packageConclusion = Get-WinstVersionConclusion -Item $item -Kind 'package'
-                if ([string]$item['Type'] -eq 'download') {
-                    Write-Host ('    软件包: {0}' -f [string]$packageConclusion['Text']) -NoNewline -ForegroundColor ([string]$packageConclusion['Color'])
-                } else {
-                    Write-Host ('    安装包: {0}' -f [string]$packageConclusion['Text']) -NoNewline -ForegroundColor ([string]$packageConclusion['Color'])
-                }
+                $packageLabel = if ($isDownload) { '软件包' } else { '安装包' }
+                Write-Host ('    {0}: {1}' -f $packageLabel, [string]$packageConclusion['Text']) -NoNewline -ForegroundColor ([string]$packageConclusion['Color'])
             }
-            if ([string]$item['Type'] -eq 'download') { Write-Host '    [只下载软件包，不安装到电脑]' -NoNewline -ForegroundColor DarkGray }
+            if ($isDownload) { Write-Host '    [只下载软件包，不安装到电脑]' -NoNewline -ForegroundColor DarkGray }
             Write-Host ''
     }
     $renderFooter = {

@@ -8,7 +8,7 @@ function ConvertTo-WinstDirPath {
     param([string]$Text)
 
     if (-not $Text) { return '' }
-    $value = ([string]$Text).Trim().Trim('"').Trim()
+    $value = $Text.Trim().Trim('"').Trim()
     if (-not $value) { return '' }
     if ($value -match '%[^%]+%') {
         try { $value = [Environment]::ExpandEnvironmentVariables($value) } catch { }

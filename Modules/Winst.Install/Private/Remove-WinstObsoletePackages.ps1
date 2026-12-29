@@ -14,7 +14,8 @@ function Remove-WinstObsoletePackages {
     if (-not $prune) { return }
     $cleanup = Remove-WinstOldPackages -Context $Context -Id $Id -KeepFiles $keepNames
     $removed = @($cleanup.Removed)
-    if ($removed.Count -gt 0 -and (Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($removed.Count -gt 0 -and $options -and $options.Verbose) {
         Write-Host ('  [verbose] 已清理旧安装包: {0}' -f ($removed -join '、')) -ForegroundColor DarkGray
     }
 }

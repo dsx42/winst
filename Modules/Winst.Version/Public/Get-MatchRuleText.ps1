@@ -7,11 +7,10 @@ function Get-MatchRuleText {
     .OUTPUTS
         展开后的规则文本（保留 re: 前缀）
     #>
-    param([string]$Rule, [string]$Version = '', [string]$Tag = '')
+    param([string]$Rule, [string]$Version, [string]$Tag)
 
-    $text = [string]$Rule
-    $escape = Test-RegexRuleText -Rule $text
-    return [regex]::Replace($text, '\{(?:version(?:Major|Minor)?|tag)\}', [System.Text.RegularExpressions.MatchEvaluator]{
+    $escape = Test-RegexRuleText -Rule $Rule
+    return [regex]::Replace($Rule, '\{(?:version(?:Major|Minor)?|tag)\}', [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
         $value = if ($match.Value -ceq '{tag}') { $Tag } else { Expand-VersionPlaceholder -Text $match.Value -Version $Version }
         if ($escape) { return [regex]::Escape($value) }

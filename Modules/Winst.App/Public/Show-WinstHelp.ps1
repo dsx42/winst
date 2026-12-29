@@ -5,7 +5,7 @@ function Show-WinstHelp {
     .SYNOPSIS
         CLI 总帮助：`winst help` 输出全部命令；`winst help <命令>` 输出该命令的用法。
     #>
-    param([string]$Command = '')
+    param([string]$Command)
 
     $name = $Command.Trim().ToLowerInvariant()
 
@@ -65,6 +65,9 @@ function Show-WinstHelp {
                 return 1
             }
         }
+        if ($name -in @('install','download','update','bundle')) {
+            Write-Host '  下载前集中粘贴直链。--yes 跳过常规确认，自动化请用 --yes --no-prompt。' -ForegroundColor DarkGray
+        }
         return 0
     }
 
@@ -96,7 +99,8 @@ function Show-WinstHelp {
     Write-Host '    --proxy <地址>             代理地址' -ForegroundColor Gray
     Write-Host '    --offline                  严格离线（不联网，只用已有缓存）' -ForegroundColor Gray
     Write-Host '    --dry-run                  预览操作，仍可能联网或写入元数据' -ForegroundColor Gray
-    Write-Host '    --yes | -y                 非交互确认' -ForegroundColor Gray
+    Write-Host '    --yes | -y                 跳过常规确认，下载前仍可粘贴直链' -ForegroundColor Gray
+    Write-Host '    --no-prompt                禁止终端输入和手动取址，自动执行请同时加 --yes' -ForegroundColor Gray
     Write-Host '    --verbose                  输出详细日志' -ForegroundColor Gray
     return 0
 }

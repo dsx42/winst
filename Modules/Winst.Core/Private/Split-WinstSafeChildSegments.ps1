@@ -31,7 +31,7 @@ function Split-WinstSafeChildSegments {
 
     $result = @{ Ok = $false; Path = ''; Error = '' }
 
-    $text = ([string]$Child).Trim()
+    $text = $Child.Trim()
     if (-not $text) { $result.Error = ('{0}为空' -f $Label); return $result }
     if ($Child -match '[\x00-\x1F"<>|]' -or (-not $AllowWildcard -and $Child -match '[*?]')) {
         $result.Error = ('{0}含有不支持的字符：{1}' -f $Label, $Child)

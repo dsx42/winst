@@ -7,5 +7,5 @@ function Test-UrlText {
     #>
     param([string]$Text)
 
-    return (([string]$Text).Trim() -match '^[A-Za-z][A-Za-z0-9+.\-]*://')
+    return ($Text.Trim() -match '^[A-Za-z][A-Za-z0-9+.\-]*://')
 }

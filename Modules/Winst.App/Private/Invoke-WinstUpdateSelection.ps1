@@ -75,7 +75,7 @@ function Invoke-WinstUpdateSelection {
         $answer = Read-Host '  确认更新？(Y/n；输入 c = 单独选更新方式与软件源)'
         $confirmText = ([string]$answer).Trim()
         if (-not $confirmText) { break }                                              # 回车 = 确认（已明确选过编号）
-        if ($confirmText -ieq 'y' -or $confirmText -ieq 'yes') { break }
+        if ($confirmText -in @('y', 'yes')) { break }
         if ($confirmText -ieq 'n') { Write-Host '  已取消。' -ForegroundColor DarkGray; return $result }
         if ($confirmText -ieq 'b') {
             # 用户已经按过一次回车表示返回：跳过菜单的「按回车键返回菜单」

@@ -28,7 +28,7 @@ function Expand-WinstListingIndexUrl {
     $pattern = [Uri]::UnescapeDataString($path.Substring($slash + 1))
     $authority = $uri.GetLeftPart([UriPartial]::Authority)
     if ($authority.Contains('*') -or $parentPath.Contains('*') -or -not $pattern.Contains('*') -or
-            $pattern.Contains('/') -or $pattern -match '^(?i)(re|preset|product):') {
+            $pattern.Contains('/') -or $pattern -match '^(re|preset|product):') {
         throw ('列表地址的星号只能写在最后一个目录名中：' + $IndexUrl)
     }
     $rule = New-MatchRule -Rule $pattern -Kind '列表目录名'

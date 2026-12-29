@@ -8,7 +8,7 @@ function Write-WinstPlanEnvStage {
     param($Plan, [hashtable]$View)
 
     $envLines = @()
-    foreach ($pair in @(Get-EntryKeyValuePairs -Entry (Get-EntryValue -Entry $Plan -Key 'env' -Default $null))) {
+    foreach ($pair in @(Get-EntryKeyValuePairs -Entry (Get-EntryValue -Entry $Plan -Key 'env'))) {
         $envLines += ('环境变量 {0} = {1}' -f $pair['Key'], (Expand-PlanPlaceholders -Value ([string]$pair['Value']) -InstallDir $View.InstallDir -InstallRoot $View.InstallRoot))
     }
     foreach ($pathItem in @(Get-EntryArray -Entry $Plan -Key 'addToPath')) {

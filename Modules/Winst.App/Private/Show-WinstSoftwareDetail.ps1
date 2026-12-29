@@ -21,8 +21,9 @@ function Show-WinstSoftwareDetail {
     Write-WinstDetailDependencies -Context $Context -Item $Item
 
     # 安装状态 + 安装位置（仅下载类型的软件只下载、不安装，这里直接说明不适用）
+    $isDownload = [string]$Item['Type'] -eq 'download'
     Write-Host '    安装状态 : ' -NoNewline -ForegroundColor Gray
-    if ([string]$Item['Type'] -eq 'download') {
+    if ($isDownload) {
         Write-Host '不适用（这类软件只下载软件包，不安装到电脑）' -ForegroundColor DarkGray
     } elseif (-not [bool]$Item['Installed']) {
         Write-Host '未安装' -ForegroundColor DarkGray
@@ -40,7 +41,7 @@ function Show-WinstSoftwareDetail {
     # 已下载的安装包 + 存放位置（含文件名）
     Write-Host '    已下载包 : ' -NoNewline -ForegroundColor Gray
     if (-not [bool]$Item['CacheHas']) {
-        if ([string]$Item['Type'] -eq 'download') {
+        if ($isDownload) {
             Write-Host '未下载（下载软件包后会保存到安装包位置）' -ForegroundColor DarkGray
         } else {
             Write-Host '未下载（安装 / 更新时会自动下载）' -ForegroundColor DarkGray
@@ -48,8 +49,7 @@ function Show-WinstSoftwareDetail {
     } else {
         Write-Host ('{0} · {1}（{2} 个文件）' -f [string]$Item['CacheVersionText'], [string]$Item['CacheSizeText'], [int]$Item['CacheFileCount']) -NoNewline -ForegroundColor Gray
         $packageConclusion = Get-WinstVersionConclusion -Item $Item -Kind 'package'
-        $packageLabel = '安装包: '
-        if ([string]$Item['Type'] -eq 'download') { $packageLabel = '软件包: ' }
+        $packageLabel = if ($isDownload) { '软件包: ' } else { '安装包: ' }
         Write-Host ('    {0}{1}' -f $packageLabel, [string]$packageConclusion['Text']) -NoNewline -ForegroundColor ([string]$packageConclusion['Color'])
         Write-Host ''
         Write-Host ('    存放位置 : {0}' -f [string]$Item['CacheDir']) -ForegroundColor Gray

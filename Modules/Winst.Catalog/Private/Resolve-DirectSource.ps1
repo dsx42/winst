@@ -8,7 +8,7 @@ function Resolve-DirectSource {
     param([hashtable]$Context, $Entry)
 
     $result = New-SourceResolveResult -Kind 'direct'
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
 
     # 固定版本由清单给出，动态版本从独立接口、页面或下载包读取。
     $version = Get-NormalizedVersionString -Value (Get-EntryString -Entry $Entry -Key 'version')

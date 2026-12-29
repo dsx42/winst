@@ -11,7 +11,7 @@ function Get-FileNameFromUrl {
     param([string]$Url)
 
     if (-not $Url) { return '' }
-    $text = ([string]$Url).Trim()
+    $text = $Url.Trim()
     $cut = $text.IndexOfAny([char[]]@('?', '#'))
     if ($cut -ge 0) { $text = $text.Substring(0, $cut) }
     $slash = $text.LastIndexOf('/')

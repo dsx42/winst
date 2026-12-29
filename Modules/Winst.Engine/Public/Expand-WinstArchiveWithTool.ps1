@@ -32,7 +32,7 @@ function Expand-WinstArchiveWithTool {
     if (-not $SevenZipPath) {
         $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
         if ($tar) { $tools.Add(@{ Name = 'tar'; Path = [string]$tar.Source }) }
-        if ($ArchivePath -match '(?i)\.zip$') { $tools.Add(@{ Name = 'ZIP'; Path = '' }) }
+        if ($ArchivePath -match '\.zip$') { $tools.Add(@{ Name = 'ZIP'; Path = '' }) }
     }
 
     for ($i = 0; $i -lt $tools.Count; $i++) {

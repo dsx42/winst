@@ -9,7 +9,7 @@ function Clear-WinstInstallDir {
     #>
     param(
         [Parameter(Mandatory = $true)][string]$Dir,
-        [string]$AllowedRoot = '',
+        [string]$AllowedRoot,
         [switch]$Strict
     )
 

@@ -11,7 +11,7 @@ function Split-WinstCommandLine {
 
     $result = @{ Ok = $false; Exe = ''; Args = '' }
     if (-not $Text) { return $result }
-    $value = ([string]$Text).Trim()
+    $value = $Text.Trim()
     if (-not $value) { return $result }
 
     if ($value.StartsWith('"')) {

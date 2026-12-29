@@ -7,7 +7,7 @@ function Write-WinstPlanDownloadStage {
     #>
     param($Plan, [hashtable]$View)
 
-    $download = Get-EntryValue -Entry $Plan -Key 'download' -Default $null
+    $download = Get-EntryValue -Entry $Plan -Key 'download'
     $downloadLines = @()
     $fileIndex = 0
     foreach ($file in @(Get-EntryArray -Entry $download -Key 'files')) {

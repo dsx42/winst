@@ -34,14 +34,16 @@ function Write-WinstCachedList {
     $installedUpdatable = 0
     $installedCount = 0
     $index = 0
-    $hasGrouped = [bool](@($items | Where-Object { [string]$_['Group'] }).Count)
+    $hasGrouped = Test-WinstGroupedItems -Items $items
     $lastGroup = ''
     foreach ($item in $items) {
         $index++
         $lastGroup = Write-WinstGroupHeading -Group ([string]$item['Group']) -LastGroup $lastGroup -ShowUngrouped:$hasGrouped
         Write-WinstCachedRow -Item $item -Number $index
-        if ([bool]$item['Installed']) { $installedCount++ }
-        if ([bool]$item['Installed'] -and [string]$item['InstalledUpdateState'] -eq 'update') { $installedUpdatable++ }
+        if ([bool]$item['Installed']) {
+            $installedCount++
+            if ([string]$item['InstalledUpdateState'] -eq 'update') { $installedUpdatable++ }
+        }
         if ([bool]$item['HasPackageUpdate']) { $packageUpdatable++ }
     }
 

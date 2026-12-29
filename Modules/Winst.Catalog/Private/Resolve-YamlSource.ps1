@@ -10,7 +10,7 @@ function Resolve-YamlSource {
     $readResponse = {
         param([hashtable]$Context, [string]$ApiUrl)
 
-        Read-WinstYamlSourceResponse -Context $Context -ApiUrl $ApiUrl -Headers (Get-WinstBrowserHeaders)
+        Read-WinstYamlSourceResponse -Context $Context -ApiUrl $ApiUrl -Headers (Get-WinstBrowserHeaders -Uri $ApiUrl)
     }
     Resolve-DataApiSource -Context $Context -Entry $Entry -ReadResponse $readResponse
 }

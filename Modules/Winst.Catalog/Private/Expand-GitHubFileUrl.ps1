@@ -11,5 +11,5 @@ function Expand-GitHubFileUrl {
     param([string]$Repo, [string]$Tag, [string]$FileName)
 
     return ('https://github.com/{0}/releases/download/{1}/{2}' -f `
-        $Repo, ([Uri]::EscapeDataString([string]$Tag)), ([Uri]::EscapeDataString([string]$FileName)))
+        $Repo, ([Uri]::EscapeDataString($Tag)), ([Uri]::EscapeDataString($FileName)))
 }

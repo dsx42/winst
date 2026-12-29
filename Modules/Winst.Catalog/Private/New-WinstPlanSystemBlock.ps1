@@ -8,13 +8,13 @@ function New-WinstPlanSystemBlock {
     param($Entry, [string]$Version)
 
     $envMap = [ordered]@{}
-    $envObj = Get-EntryValue -Entry $Entry -Key 'env' -Default $null
+    $envObj = Get-EntryValue -Entry $Entry -Key 'env'
     foreach ($pair in @(Get-WinstEntryPairs -Entry $envObj)) {
         $envMap[[string]$pair[0]] = Expand-VersionPlaceholder -Text ([string]$pair[1]) -Version $Version
     }
 
     $pathList = @()
-    $rawPath = Get-EntryValue -Entry $Entry -Key 'addToPath' -Default $null
+    $rawPath = Get-EntryValue -Entry $Entry -Key 'addToPath'
     if ($rawPath -is [bool]) {
         if ($rawPath) { $pathList += '{installDir}' }
     } elseif ($null -ne $rawPath) {
@@ -24,14 +24,14 @@ function New-WinstPlanSystemBlock {
             if (-not $text) { continue }
             if ($text -ieq 'true') { $pathList += '{installDir}'; continue }
             # 与 stripTopDir 的布尔归一化保持同一口径：字符串 "false" 不能被当成一个真实路径项写进 PATH
-            if ($text -ieq 'false' -or $text -eq '0' -or $text -ieq 'no' -or $text -ieq 'off') { continue }
+            if ($text -in @('false', '0', 'no', 'off')) { continue }
             $pathList += Expand-VersionPlaceholder -Text $text -Version $Version
         }
     }
 
     $desktop = $false
     $startMenu = $false
-    $shortcutObj = Get-EntryValue -Entry $Entry -Key 'shortcuts' -Default $null
+    $shortcutObj = Get-EntryValue -Entry $Entry -Key 'shortcuts'
     if ($null -ne $shortcutObj) {
         $desktop = Get-EntryBool -Entry $shortcutObj -Key 'desktop'
         $startMenu = Get-EntryBool -Entry $shortcutObj -Key 'startMenu'

@@ -10,7 +10,7 @@ function Update-WinstStaleSources {
         -InstalledApps 用于手动刷新已装软件：从安装记录、解析锁及清单正文识别来源，只解析对应的已装软件。
         离线和预览模式直接使用已有缓存。
     .OUTPUTS
-        @{ Refreshed; Failed; Skipped; Errors; Network }
+        @{ Refreshed; Failed; Skipped; Errors; Network; NetworkIds }
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
@@ -20,7 +20,7 @@ function Update-WinstStaleSources {
         [System.Collections.IDictionary]$InstalledApps
     )
 
-    $result = @{ Refreshed = 0; Failed = 0; Skipped = $false; Errors = @(); Network = $false }
+    $result = @{ Refreshed = 0; Failed = 0; Skipped = $false; Errors = @(); Network = $false; NetworkIds = @() }
     $options = Get-WinstState -Name WinstOptions
     if ($options -and ($options.Offline -or $options.DryRun)) { $result.Skipped = $true; return $result }
 
@@ -96,7 +96,10 @@ function Update-WinstStaleSources {
         $ids = $pending.Ids
         if (-not $Quiet) { Write-Host ('    刷新软件源 {0} …' -f $name) -ForegroundColor Gray }
         $r = Update-ManifestSource -Context $Context -Source $source -Force:$Force -OnlyIds $ids -IncludeUnresolved:(-not $hasOnlyIds -and $ids.Count -gt 0)
-        $result.Network = $result.Network -or [bool]$r.Network
+        if ($r.Network) {
+            $result.Network = $true
+            $result.NetworkIds += $ids
+        }
         if ($r.Success) {
             $result.Refreshed++
         } else {

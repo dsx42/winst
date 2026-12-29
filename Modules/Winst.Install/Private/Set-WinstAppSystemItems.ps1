@@ -40,7 +40,7 @@ function Set-WinstAppSystemItems {
         $scope = Get-WinstInstallScope -InstallDir $InstallDir
 
         # env
-        $envMap = Get-EntryValue -Entry $Plan -Key 'env' -Default $null
+        $envMap = Get-EntryValue -Entry $Plan -Key 'env'
         foreach ($pair in @(Get-EntryKeyValuePairs -Entry $envMap)) {
             $name = [string]$pair['Key']
             if (-not $name) { continue }
@@ -78,7 +78,7 @@ function Set-WinstAppSystemItems {
             foreach ($item in $pathItems) {
                 $text = [string]$item
                 if (-not $text) { continue }
-                if ($text -ieq 'true' -or $text -ieq '{installDir}') { $text = $InstallDir }
+                if ($text -in @('true', '{installDir}')) { $text = $InstallDir }
                 else { $text = Expand-PlanPlaceholders -Value $text -InstallDir $InstallDir -InstallRoot $Context.InstallRoot }
                 if (-not $text) { continue }
                 if (Test-WinstPathSegmentExists -Segments $segments -Value $text) { continue }

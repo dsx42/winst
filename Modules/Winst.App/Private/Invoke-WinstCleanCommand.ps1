@@ -56,7 +56,8 @@ function Invoke-WinstCleanCommand {
         Write-Host '  没有可用的安装包位置。' -ForegroundColor Red
         return 1
     }
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
 
     $cacheRead = Read-WinstCacheIndex -PkgDir $Context.PkgDir
     if ($cacheRead.Error) { Write-Host ('  提示: {0}' -f $cacheRead.Error) -ForegroundColor Yellow }

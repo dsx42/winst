@@ -31,7 +31,7 @@ function Move-WinstSystemItemOwnership {
                 if ($ownerId -cne $FromId -and $recipients -cnotcontains $ownerId) { $recipients += $ownerId }
                 $stamp = [datetime]::MaxValue
                 $stampText = Get-EntryString -Entry $owner -Key 'installedAt'
-                if ($null -ne (Get-EntryValue -Entry $registered -Key 'existed' -Default $null) -and
+                if ($null -ne (Get-EntryValue -Entry $registered -Key 'existed') -and
                     [datetime]::TryParse($stampText, [ref]$stamp) -and $stamp -lt $oldest) {
                     $oldest = $stamp
                     $origin = $registered

@@ -23,9 +23,9 @@ function Resolve-WinstDeclaredKeywordMatches {
 
     $result = @{ Refreshed = 0; Errors = @() }
     # 关键字为空时每条都会被当成命中（IndexOf('') = 0），等于给每个源做一次全量解析：直接不做事
-    if (-not ([string]$Keyword).Trim()) { return $result }
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline) { return $result }
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun) { return $result }
+    if (-not $Keyword.Trim()) { return $result }
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and ($options.Offline -or $options.DryRun)) { return $result }
 
     $persistUnavailable = Get-WinstState -Name WinstManifestPersistUnavailable
 

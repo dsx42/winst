@@ -15,7 +15,7 @@ function New-WinstListItem {
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
         [Parameter(Mandatory = $true)][string]$Id,
-        [string]$PinnedVersion = '',
+        [string]$PinnedVersion,
         [Parameter(Mandatory = $true)][hashtable]$Lookup
     )
 
@@ -23,7 +23,7 @@ function New-WinstListItem {
     if ($Lookup.RowById.Contains($Id)) { $row = $Lookup.RowById[$Id] }
 
     $ledger = $null
-    if ($Lookup.State) { $ledger = Get-WinstInstalledApp -State $Lookup.State -Id $Id }
+    if ($Lookup.StateRead.State) { $ledger = Get-WinstInstalledApp -State $Lookup.StateRead.State -Id $Id }
     $facts = Get-WinstRowViewFacts -Id $Id -Row $row -Ledger $ledger
     $planAvailable = [bool]$facts.Chosen
     $installedFacet = Get-WinstInstalledFacet -Context $Context -Lookup $Lookup -Ledger $ledger -Row $row
@@ -68,7 +68,7 @@ function New-WinstListItem {
         InCatalog            = [bool]$facts.InCatalog
         PlanEntry            = $facts.Chosen
         PlanAvailable        = $planAvailable
-        VersionPending       = [bool]($planAvailable -and -not $facts.BestVersion)
+        VersionPending       = ($planAvailable -and -not $facts.BestVersion)
         SourceText           = [string]$facts.SourceText
         BestVersion          = [string]$facts.BestVersion
         Row                  = $row

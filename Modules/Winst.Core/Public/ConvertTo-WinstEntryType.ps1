@@ -10,7 +10,7 @@ function ConvertTo-WinstEntryType {
     #>
     param([string]$Type)
 
-    $text = ([string]$Type).Trim().ToLowerInvariant()
+    $text = $Type.Trim().ToLowerInvariant()
     if ($text -eq 'exe') { return 'file' }
     return $text
 }

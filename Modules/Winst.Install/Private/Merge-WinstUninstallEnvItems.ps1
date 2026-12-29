@@ -27,10 +27,10 @@ function Merge-WinstUninstallEnvItems {
             name     = $text
             scope    = $scopeText
         }
-        $known = Get-EntryValue -Entry $item -Key 'existed' -Default $null
+        $known = Get-EntryValue -Entry $item -Key 'existed'
         if ($null -ne $known) {
             $envItem['existed'] = Get-EntryBool -Entry $item -Key 'existed'
-            $previous = Get-EntryValue -Entry $item -Key 'previous' -Default $null
+            $previous = Get-EntryValue -Entry $item -Key 'previous'
             if ($null -ne $previous) { $envItem['previous'] = [string]$previous }
         }
         $envList += $envItem

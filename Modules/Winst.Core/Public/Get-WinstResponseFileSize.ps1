@@ -5,7 +5,7 @@ function Get-WinstResponseFileSize {
     .SYNOPSIS
         从 HTTP 成功响应读取完整文件长度。分段传输只采用有效 Content-Range 中的总长度。
     #>
-    param([int]$StatusCode, [string]$ContentLength = '', [string]$ContentRange = '')
+    param([int]$StatusCode, [string]$ContentLength, [string]$ContentRange)
 
     $bytes = 0L
     if ($StatusCode -eq 206 -or $ContentRange) {

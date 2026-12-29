@@ -12,7 +12,7 @@ function New-WinstUpdateEntryResult {
     return [ordered]@{
         Id = $Id; Name = $Name; Installed = $Installed; Latest = ''; LatestSource = ''
         Action = ''; Message = ''; ResolutionError = $false
-        Network = $false; RefreshState = $false
+        Network = $false; Target = $null
         CompanionCount = 0; CompanionNames = @()
     }
 }

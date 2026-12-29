@@ -13,12 +13,11 @@ function Test-WinstReservedDeviceName {
     param([string]$Name)
 
     if (-not $Name) { return $false }
-    $stem = ([string]$Name).Trim()
+    $stem = $Name.Trim()
     $dot = $stem.IndexOf('.')
     if ($dot -ge 0) { $stem = $stem.Substring(0, $dot) }
     $stem = $stem.Trim().ToUpperInvariant()
     if (-not $stem) { return $false }
     if (@('CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$') -contains $stem) { return $true }
-    if ($stem -match '^(COM|LPT)[1-9¹²³]$') { return $true }
-    return $false
+    return $stem -match '^(COM|LPT)[1-9¹²³]$'
 }

@@ -16,10 +16,5 @@ function Test-WinstReadOnlyCommand {
     #>
     param([string]$Name)
 
-    $text = ([string]$Name).Trim()
-    if (-not $text) { return $false }
-
-    if ($text -ieq '-v' -or $text -ieq '--version' -or $text -ieq 'version') { return $true }
-    if ($text -ieq '-h' -or $text -ieq '--help' -or $text -ieq '-?' -or $text -ieq 'help' -or $text -ieq '?') { return $true }
-    return $false
+    return $Name.Trim() -in @('-v', '--version', 'version', '-h', '--help', '-?', 'help', '?')
 }

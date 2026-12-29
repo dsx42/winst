@@ -19,11 +19,8 @@ function Get-WinstVersionFromJsonFile {
 
     $jsonKey = Get-EntryString -Entry $Detect -Key 'jsonKey'
     if (-not $jsonKey) { return }
-    $probe = Resolve-WinstDetectFiles -Context $Context -Detect $Detect -InstallDir $InstallDir
-    if (-not $probe.Ok) { return }
-    $Result.Found = $true
-
-    foreach ($file in @($probe.Files)) {
+    $files = @(Resolve-WinstDetectFiles -Context $Context -Detect $Detect -InstallDir $InstallDir -Result $Result)
+    foreach ($file in $files) {
         try { $obj = (Get-Content -LiteralPath $file.FullName -Raw -ErrorAction SilentlyContinue) | ConvertFrom-Json } catch { $obj = $null }
         if ($null -eq $obj) { continue }
         $found = Get-JsonNodeValue -Node $obj -Key $jsonKey

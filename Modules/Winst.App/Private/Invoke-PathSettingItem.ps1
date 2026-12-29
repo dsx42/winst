@@ -26,7 +26,7 @@ function Invoke-PathSettingItem {
     Write-Host ('  当前值: {0}  {1}' -f $CurrentDisplay, (Get-ConfigTag -Context $Context -Key $Key)) -ForegroundColor Gray
     if ($Hint) {
         # 提示可能有多行（如网络盘的 UNC 说明）：逐行输出，缩进对齐「说明:」
-        $hintLines = @(([string]$Hint) -split "`r?`n")
+        $hintLines = @($Hint -split "`r?`n")
         Write-Host ('  说明:   {0}' -f $hintLines[0]) -ForegroundColor DarkGray
         if ($hintLines.Count -gt 1) {
             for ($i = 1; $i -lt $hintLines.Count; $i++) {

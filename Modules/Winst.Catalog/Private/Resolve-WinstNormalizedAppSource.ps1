@@ -7,7 +7,7 @@ function Resolve-WinstNormalizedAppSource {
     #>
     param([hashtable]$Context, $Entry)
 
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     $kind = Get-EntryString -Entry $source -Key 'kind'
 
     $result = $null
@@ -30,7 +30,7 @@ function Resolve-WinstNormalizedAppSource {
                 }
                 if ($result.Ok -and -not $source['thenPasteUrl']) {
                     $url = $result.Files[0].url
-                    $headers = Get-WinstBrowserHeaders
+                    $headers = $null
                     if ($result['Headers']) { $headers = $result.Headers[0] }
                     $probe = Test-WinstManifestUrlOrNote -Context $Context -Url $url -Skip (Get-EntryBool $source 'skipExistsCheck') -Headers $headers `
                         -MissingError ('这个地址找不到文件：{0}' -f $url)

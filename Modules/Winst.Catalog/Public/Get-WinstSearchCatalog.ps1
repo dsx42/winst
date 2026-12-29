@@ -12,7 +12,7 @@ function Get-WinstSearchCatalog {
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
-        [string]$Keyword = '',
+        [string]$Keyword,
         [string[]]$Ids
     )
 
@@ -39,26 +39,22 @@ function Get-WinstSearchCatalog {
         $id = Get-EntryString -Entry $app -Key 'id'
         if (-not $id) { continue }
 
+        $row = $groups[$id]
+        if ($keywordText -or -not $row -or -not $row['Name']) { $name = Get-EntryString -Entry $app -Key 'name' }
+        if ($keywordText -or -not $row -or -not $row['Description']) { $description = Get-EntryString -Entry $app -Key 'description' }
         if ($keywordText) {
-            $name = Get-EntryString -Entry $app -Key 'name'
-            $description = Get-EntryString -Entry $app -Key 'description'
             $hit = $id.IndexOf($keywordText, [StringComparison]::OrdinalIgnoreCase) -ge 0
             if (-not $hit -and $name) { $hit = $name.IndexOf($keywordText, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
             if (-not $hit -and $description) { $hit = $description.IndexOf($keywordText, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
             if (-not $hit) { continue }
         }
 
-        if (-not $groups.Contains($id)) {
-            $groups[$id] = [ordered]@{
-                Id          = $id
-                Name        = (Get-EntryString -Entry $app -Key 'name')
-                Description = (Get-EntryString -Entry $app -Key 'description')
-                Sources     = @()
-            }
+        if (-not $row) {
+            $row = [ordered]@{ Id = $id; Name = ''; Description = ''; Sources = @() }
+            $groups[$id] = $row
         }
-        $row = $groups[$id]
-        if (-not $row['Name']) { $row['Name'] = (Get-EntryString -Entry $app -Key 'name') }
-        if (-not $row['Description']) { $row['Description'] = (Get-EntryString -Entry $app -Key 'description') }
+        if (-not $row['Name']) { $row['Name'] = $name }
+        if (-not $row['Description']) { $row['Description'] = $description }
         $version = Get-EntryString -Entry $app -Key 'version'
         if ((Get-EntryBool -Entry $app -Key 'versionFromPackage') -or (Get-EntryBool -Entry $app -Key 'versionFromCache')) {
             $version = ''

@@ -54,7 +54,7 @@ function New-WinstPlanViewState {
     if ($PkgDir -and $id) { $pkgTarget = Join-WinstPath $PkgDir $id }
 
     $shortcutName = ''
-    $shortcuts = Get-EntryValue -Entry $Plan -Key 'shortcuts' -Default $null
+    $shortcuts = Get-EntryValue -Entry $Plan -Key 'shortcuts'
     $desktopOn = Get-EntryBool -Entry $shortcuts -Key 'desktop'
     $startMenuOn = Get-EntryBool -Entry $shortcuts -Key 'startMenu'
     if ($desktopOn -or $startMenuOn) { $shortcutName = ConvertTo-ShortcutName -Name $displayName }
@@ -72,7 +72,7 @@ function New-WinstPlanViewState {
         Type               = $type
         IsDownloadType     = $isDownloadPlanType
         PackageNoun        = $packageNoun
-        Ok                 = [bool](Get-EntryBool -Entry $Plan -Key 'ok')
+        Ok                 = (Get-EntryBool -Entry $Plan -Key 'ok')
         CacheText          = $cacheText
         VersionText        = $versionText
         InstallDir         = $installDir

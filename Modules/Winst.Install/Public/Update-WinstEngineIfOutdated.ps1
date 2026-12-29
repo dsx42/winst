@@ -18,24 +18,16 @@ function Update-WinstEngineIfOutdated {
         [switch]$Quiet
     )
 
-    if ((Get-WinstState -Name WinstOptions) -and ((Get-WinstState -Name WinstOptions).Offline -or (Get-WinstState -Name WinstOptions).DryRun)) { return }
-    if ((Get-WinstState -Name WinstEngineUpdateChecked).ContainsKey($Id)) { return }
-    (Get-WinstState -Name WinstEngineUpdateChecked)[$Id] = $true
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and ($options.Offline -or $options.DryRun)) { return }
+    $checked = Get-WinstState -Name WinstEngineUpdateChecked
+    if ($checked.ContainsKey($Id)) { return }
+    $checked[$Id] = $true
 
-    # 已装版本：引擎没写台账时不自动更新——没有「从哪个版本升上来」的依据
-    $state = (Read-WinstState -InstallRoot $Context.InstallRoot).State
-    $entry = Get-WinstInstalledApp -State $state -Id $Id
-    if (-not $entry) { return }
-    $installedVersion = Get-EntryString -Entry $entry -Key 'version'
-    if (-not $installedVersion -or $installedVersion -ieq 'unknown') { return }
-
-    # 最新版本：固定内置源
-    $resolved = Get-WinstManifestAppPlan -Context $Context -Id $Id -PreferSource (Get-WinstOfficialManifestName)
-    if (-not $resolved.Ok) { return }
-    $latest = Get-EntryString -Entry $resolved.Plan -Key 'version'
-    if (-not $latest -or $latest -ieq 'unknown') { return }
-
-    if ((Compare-WinstVersion -A $latest -B $installedVersion) -le 0) { return }
+    $update = Get-WinstToolUpdate -Context $Context -Id $Id
+    if (-not $update) { return }
+    $installedVersion = $update.InstalledVersion
+    $latest = $update.Latest
 
     if (-not $Quiet) { Write-Host ('  检测到 {0} 有新版本（{1} → {2}），正在自动更新 …' -f $Id, $installedVersion, $latest) -ForegroundColor Gray }
     $r = Install-WinstEngine -Context $Context -Id $Id -ForceUpdate -Quiet:$Quiet

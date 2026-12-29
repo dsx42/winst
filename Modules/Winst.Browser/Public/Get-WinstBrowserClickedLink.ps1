@@ -27,13 +27,14 @@ function Get-WinstBrowserClickedLink {
     $result = @{ Ok = $false; DownloadUrls = @(); Html = ''; PageHash = ''; Error = ''; Notes = @() }
     $attempts = @(Get-WinstProxyAttempts -Context $Context)
     $lastError = ''
+    $options = Get-WinstState -Name WinstOptions
     $overallDeadline = [DateTime]::UtcNow.AddSeconds(90)
 
     foreach ($proxyUrl in $attempts) {
         if ([DateTime]::UtcNow -ge $overallDeadline) { $lastError = '浏览器操作已达到整体超时限制'; break }
         $session = $null
         try {
-            if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+            if ($options -and $options.Verbose) {
                 $note = ''
                 if ($proxyUrl) { $note = ('（代理 {0}）' -f $proxyUrl) }
                 Write-Host ('  [verbose] 用系统浏览器点击下载按钮取地址 {0}{1}' -f $Url, $note) -ForegroundColor DarkGray
@@ -84,7 +85,7 @@ function Get-WinstBrowserClickedLink {
                 }
                 if ($session.Downloads.Count) { break }
                 if ($stepResult.Clicked) {
-                    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+                    if ($options -and $options.Verbose) {
                         Write-Host ('  [verbose] 已点击「{0}」' -f $stepLabel) -ForegroundColor DarkGray
                     }
                     Wait-WinstDevToolsMessages -Session $session -Milliseconds 2500 -UntilDownload
@@ -154,8 +155,7 @@ function Get-WinstBrowserClickedLink {
     }
 
     if (-not $result.Ok) {
-        $result.Error = $lastError
-        if (@($attempts).Count -gt 1) { $result.Error = ('{0}（直连与代理均失败）' -f $lastError) }
+        $result.Error = if ($attempts.Count -gt 1) { '{0}（直连与代理均失败）' -f $lastError } else { $lastError }
     }
     return $result
 }

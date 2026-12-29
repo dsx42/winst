@@ -20,11 +20,11 @@ function Invoke-WinstPack {
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
-        [string]$ListPath = '',
-        [string]$TargetDir = '',
+        [string]$ListPath,
+        [string]$TargetDir,
         # CLI `bundle pack --skip-missing`：按本地缓存制作，跳过缺包项。
         [switch]$SkipMissing,
-        # CLI 调用：不询问；只有显式 SkipMissing 才允许部分套件。
+        # CLI 调用：不另问清单、目标目录和制作确认；只有显式 SkipMissing 才允许部分套件。
         [switch]$NonInteractive
     )
 
@@ -38,9 +38,10 @@ function Invoke-WinstPack {
         return $result
     }
 
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
-    $offline = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline)
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
+    $offline = $options -and $options.Offline
+    $yes = $options -and $options.Yes
 
     $requireCurrent = -not $offline -and -not $dryRun -and -not $SkipMissing
     if ($offline -and -not $dryRun -and -not $SkipMissing) {
@@ -79,10 +80,10 @@ function Invoke-WinstPack {
         $result.Error = '套件安装清单不能覆盖用于收包的输入清单。'
         return $result
     }
-    $loaded = Get-WinstListItems -Context $Context -Path $ListPath
+    $loaded = Get-WinstListItems -Context $Context -Path $ListPath -RejectVersionConflict:(-not $SkipMissing)
     if (-not $loaded.Ok) {
         Write-Host ''
-        Write-Host ('  {0}' -f $loaded.Error) -ForegroundColor Red
+        $result.Error = [string]$loaded.Error
         return $result
     }
     if ($loaded.Warning) { Write-Host ('  提示: {0}' -f $loaded.Warning) -ForegroundColor DarkYellow }
@@ -120,7 +121,7 @@ function Invoke-WinstPack {
                 return $result
             }
             foreach ($id in $ids) { $refreshedIds[$id] = $true }
-            $loaded = Get-WinstListItems -Context $Context -Path $ListPath
+            $loaded = Get-WinstListItems -Context $Context -Path $ListPath -RejectVersionConflict:(-not $SkipMissing)
             if (-not $loaded.Ok) { $result.Error = [string]$loaded.Error; return $result }
             $lookup = $loaded.Lookup
             $requirements = Get-WinstPackItemList -Context $Context -Lookup $lookup -Items $loaded.Items
@@ -131,26 +132,51 @@ function Invoke-WinstPack {
 
     # —— ⑤ 核对并更新套件所需的包，再检查本地文件 ——
     if ($requireCurrent) {
+        if (-not $NonInteractive -and -not $yes -and -not (Read-WinstConfirm -Prompt '  确认下载所需安装包并制作套件？(y/N)' -Default 'n')) {
+            Write-Host '  已取消。' -ForegroundColor DarkGray
+            return $result
+        }
+        $pending = @()
         $packageErrors = @()
+        $outputs = New-WinstOrdinalDictionary -IgnoreCase
         foreach ($item in $plan) {
             $chosen = $item['PlanEntry']
-            if (-not $chosen) { continue }
-            $errorText = Get-EntryString -Entry $chosen['Plan'] -Key 'lastResolveError'
-            if (-not $errorText) {
-                try {
-                    $one = Invoke-WinstAppInstall -Context $Context -Plan $chosen['Plan'] -SourceName ([string]$chosen['Source']) `
-                        -DownloadOnly -RequireCurrent -Quiet
-                    if ($one.Ok) {
-                        if ($one.Downloaded) {
-                            Write-Host ('  {0}' -f $one.Message) -ForegroundColor Green
-                        }
-                        continue
-                    }
-                    $errorText = [string]$one.Error
-                } catch { $errorText = $_.Exception.Message }
+            if (-not $chosen) {
+                $packageErrors += ('{0}: 没有可用的下载计划' -f $item['Id'])
+                continue
             }
+            $errorText = Get-EntryString -Entry $chosen['Plan'] -Key 'lastResolveError'
+            if ($errorText) {
+                $packageErrors += ('{0}: {1}' -f $item['Id'], $errorText)
+                continue
+            }
+            # 一个套件目录只能登记一份软件包。补包之前检查来源、版本和完整文件声明。
+            $id = [string]$item['Id']
+            if ($outputs.Contains($id)) {
+                $prior = $outputs[$id]
+                if ($prior.Plan.id -cne $chosen.Plan.id -or $prior.Source -cne $chosen.Source -or
+                    $prior.Plan.version -cne $chosen.Plan.version -or
+                    -not (Test-WinstJsonValueEqual -Left $prior.Plan.download.files -Right $chosen.Plan.download.files)) {
+                    $result.Error = ('套件输出冲突：apps\{0} 需要同时保留不同的软件包，已停止制作。' -f $id)
+                    return $result
+                }
+                continue
+            }
+            $outputs[$id] = $chosen
+            $pending += New-WinstDownloadTarget -Entry $chosen -RequireCurrent -Quiet
+        }
+
+        Invoke-WinstInstallBatch -Context $Context -Targets $pending
+        foreach ($target in $pending) {
+            $one = $target.Result
+            if ($one.Ok) {
+                if ($one.Downloaded) { Write-Host ('  {0}' -f $one.Message) -ForegroundColor Green }
+                continue
+            }
+            $errorText = [string]$one.Error
+            if (-not $errorText) { $errorText = [string]$one.Message }
             if (-not $errorText) { $errorText = '无法确认安装包是最新版本' }
-            $packageErrors += ('{0}: {1}' -f $item['Id'], $errorText)
+            $packageErrors += ('{0}: {1}' -f $target.Parameters.Plan.id, $errorText)
         }
         if ($packageErrors.Count) {
             foreach ($errorText in $packageErrors) { Write-Host ('  失败: {0}' -f $errorText) -ForegroundColor Red }
@@ -158,7 +184,7 @@ function Invoke-WinstPack {
             return $result
         }
 
-        $loaded = Get-WinstListItems -Context $Context -Path $ListPath
+        $loaded = Get-WinstListItems -Context $Context -Path $ListPath -RejectVersionConflict:(-not $SkipMissing)
         if (-not $loaded.Ok) { $result.Error = [string]$loaded.Error; return $result }
         $lookup = $loaded.Lookup
     }
@@ -170,8 +196,8 @@ function Invoke-WinstPack {
         return $result
     }
 
-    # —— ⑥ 制作计划确认 ——
-    $copyItems = @(Show-WinstBundlePlan -TargetDir $TargetDir -Plan $plan -DryRun:$dryRun -Yes:$yes -NonInteractive:$NonInteractive)
+    # —— ⑥ 列出可复制文件 ——
+    $copyItems = @(Show-WinstBundlePlan -TargetDir $TargetDir -Plan $plan -DryRun:$dryRun)
     if ($copyItems.Count -eq 0) { return $result }
 
     # —— ⑦ 复制安装包 + 生成套件索引 ——

@@ -19,7 +19,7 @@ function Get-WinstResponseText {
     try { $encoding = [Text.Encoding]::GetEncoding($charset) }
     catch { $encoding = [Text.Encoding]::UTF8 }
 
-    $stream = Get-EntryValue -Entry $Response -Key 'RawContentStream' -Default $null
+    $stream = Get-EntryValue -Entry $Response -Key 'RawContentStream'
     $owned = $false
     if ($stream -isnot [IO.Stream] -or -not $stream.CanRead -or -not $stream.CanSeek) {
         $content = $Response.Content

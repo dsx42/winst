@@ -9,7 +9,7 @@ function Write-WinstPlanInstallStage {
     #>
     param($Plan, [hashtable]$View)
 
-    $install = Get-EntryValue -Entry $Plan -Key 'install' -Default $null
+    $install = Get-EntryValue -Entry $Plan -Key 'install'
     $installDir = $View.InstallDir
     $installLines = @()
     $mainProgram = ''
@@ -51,10 +51,10 @@ function Write-WinstPlanInstallStage {
                 $stripText = Get-WinstStripTopDirText -Install $install
                 $installLines += ('安装包是压缩包：先解压（{0}），再运行包内的 {1}' -f $stripText, $installerExe)
             }
-            $argumentExpansion = Expand-WinstInstallerArguments -Template (Get-EntryString -Entry $install -Key 'installArgs') `
+            $installArgs = Get-EntryString -Entry $install -Key 'installArgs'
+            $argumentExpansion = Expand-WinstInstallerArguments -Template $installArgs `
                 -InstallDir $installDir -InstallRoot $View.InstallRoot
             if ($argumentExpansion.Ok) { $installArgs = [string]$argumentExpansion.Value }
-            else { $installArgs = Get-EntryString -Entry $install -Key 'installArgs' }
             if ($installArgs) { $installLines += ('安装参数: {0}' -f $installArgs) }
             # 安装位置由安装程序决定：只有安装命令里写明了安装路径才展示预期位置，否则不猜（见 Get-WinstInstallerExpectedDir）
             $expectedDir = Get-WinstInstallerExpectedDir -Plan $Plan -InstallArgs $installArgs -InstallDir $installDir

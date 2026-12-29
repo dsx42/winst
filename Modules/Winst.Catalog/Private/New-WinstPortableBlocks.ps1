@@ -12,7 +12,7 @@ function New-WinstPortableBlocks {
     $notes = @()
     if ($Type -eq 'portable') {
         $stripTopDir = ConvertTo-WinstStripTopDirValue `
-            -Value (Get-EntryValue -Entry $Entry -Key 'stripTopDir' -Default $null)
+            -Value (Get-EntryValue -Entry $Entry -Key 'stripTopDir')
 
         $portableMode = (Get-EntryString -Entry $Entry -Key 'portableMode').Trim().ToLowerInvariant()
         if (-not $portableMode) { $portableMode = 'clean' }

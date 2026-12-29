@@ -14,7 +14,7 @@ function Get-WinstDetectedVersionCore {
         [Parameter(Mandatory = $true)][hashtable]$Context,
         [Parameter(Mandatory = $true)]$Plan,
         [string]$InstallDir,
-        $RegistryMatches = $null
+        $RegistryMatches
     )
 
     # Detail = 检测途径（命令 / 文件 / 记录，供详情展示）；Note = 需要提醒用户的异常原因（超时、缺 java 等，
@@ -30,7 +30,7 @@ function Get-WinstDetectedVersionCore {
         QuerySucceeded = $false
     }
 
-    $detect = Get-EntryValue -Entry $Plan -Key 'detect' -Default $null
+    $detect = Get-EntryValue -Entry $Plan -Key 'detect'
     $method = (Get-EntryString -Entry $detect -Key 'method').Trim().ToLowerInvariant()
     if (-not $method) { $method = 'none' }
     $result.Method = $method

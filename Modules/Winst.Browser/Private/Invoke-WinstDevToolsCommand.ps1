@@ -8,7 +8,7 @@ function Invoke-WinstDevToolsCommand {
         `-BrowserLevel` 用于浏览器级命令（如 Target.createTarget / Browser.setDownloadBehavior），
         这类命令不带 sessionId；其余命令发给当前页面会话（Target.attachToTarget 的 sessionId）。
     #>
-    param($Session, [string]$Method, $Params = $null, [switch]$BrowserLevel)
+    param($Session, [string]$Method, $Params, [switch]$BrowserLevel)
 
     $deadline = [DateTime]::UtcNow.AddMilliseconds((Get-WinstBrowserRemainingMs -Session $Session))
     $id = [int]$Session.NextId

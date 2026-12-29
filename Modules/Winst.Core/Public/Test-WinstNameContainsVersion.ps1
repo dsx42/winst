@@ -19,8 +19,8 @@ function Test-WinstNameContainsVersion {
     #>
     param([string]$Text, [string]$Version)
 
-    $name = ([string]$Text).Trim()
-    $target = ([string]$Version).Trim()
+    $name = $Text.Trim()
+    $target = $Version.Trim()
     if (-not $name -or -not $target) { return $false }
 
     $targetSegments = @($target -split '[^\d]+' | Where-Object { $_ -ne '' })

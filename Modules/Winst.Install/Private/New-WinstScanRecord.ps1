@@ -17,10 +17,10 @@ function New-WinstScanRecord {
     param(
         [string]$Version = 'unknown',
         $OldVersions = @(),
-        [string]$Type = '',
-        [string]$InstallDir = '',
+        [string]$Type,
+        [string]$InstallDir,
         [string]$Managed,
-        [string]$Source = '',
+        [string]$Source,
         [switch]$DirOnly,
         [switch]$VerifiedIdentity
     )

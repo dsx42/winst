@@ -10,7 +10,7 @@ function Write-MenuItem {
         [string]$Key,
         [Parameter(Mandatory = $true)]
         [string]$Label,
-        [string]$Description = ''
+        [string]$Description
     )
 
     $head = '  {0}) {1}' -f $Key, $Label

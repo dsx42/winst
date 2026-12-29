@@ -17,11 +17,8 @@ function Get-WinstVersionFromFileVersion {
         [hashtable]$Result
     )
 
-    $probe = Resolve-WinstDetectFiles -Context $Context -Detect $Detect -InstallDir $InstallDir
-    if (-not $probe.Ok) { return }
-    $Result.Found = $true
-
-    foreach ($file in @($probe.Files)) {
+    $files = @(Resolve-WinstDetectFiles -Context $Context -Detect $Detect -InstallDir $InstallDir -Result $Result)
+    foreach ($file in $files) {
         try { $raw = Get-WinstFileResourceVersion -VersionInfo $file.VersionInfo }
         catch { $raw = '' }
         $value = Get-WinstVersionFromText -Text $raw -Kind $Kind -Between $Between
@@ -35,7 +32,10 @@ function Get-WinstVersionFromFileVersion {
             -GroupKey (Get-WinstPathGroupKey -Path $file.FullName)
     }
 
-    if ($probe.Files.Count -gt 1 -and (Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
-        Write-Host ('  [verbose] 版本检测命中 {0} 个文件，取版本最高的那个' -f $probe.Files.Count) -ForegroundColor DarkGray
+    if ($files.Count -gt 1) {
+        $options = Get-WinstState -Name WinstOptions
+        if ($options -and $options.Verbose) {
+            Write-Host ('  [verbose] 版本检测命中 {0} 个文件，取版本最高的那个' -f $files.Count) -ForegroundColor DarkGray
+        }
     }
 }

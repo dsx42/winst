@@ -17,7 +17,8 @@ function Invoke-WinstUninstallCommand {
     $ids = @()
     $force = $false
     $kill = $false
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $options = Get-WinstState -Name WinstOptions
+    $yes = $options -and $options.Yes
 
     foreach ($token in @($Arguments)) {
         $text = [string]$token
@@ -54,7 +55,7 @@ function Invoke-WinstUninstallCommand {
     $failCount = 0
     $paramFail = 0
     $previewCount = 0
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
+    $dryRun = $options -and $options.DryRun
 
     # 台账读一次：下面逐 id 只做 Get-WinstInstalledApp 查表，避免每个 id 重解析 state.json
     $state = Read-WinstCommandState -Context $Context

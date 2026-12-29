@@ -28,10 +28,10 @@ function Get-WinstPageAddressSpec {
         }
     }
 
-    $linkSpec = Get-EntryValue -Entry $Source -Key 'link' -Default $null
-    $clickSpec = Get-EntryValue -Entry $Source -Key 'click' -Default $null
-    $thenClickSpec = Get-EntryValue -Entry $Source -Key 'thenClick' -Default $null
-    $thenLinkSpec = Get-EntryValue -Entry $Source -Key 'thenLink' -Default $null
+    $linkSpec = Get-EntryValue -Entry $Source -Key 'link'
+    $clickSpec = Get-EntryValue -Entry $Source -Key 'click'
+    $thenClickSpec = Get-EntryValue -Entry $Source -Key 'thenClick'
+    $thenLinkSpec = Get-EntryValue -Entry $Source -Key 'thenLink'
     if ($null -ne $linkSpec -and $null -ne $clickSpec) {
         return @{ Error = 'source.link 与 source.click 只能写一个：link 是在页面锚点里找地址，click 是点按钮让浏览器把地址交出来' }
     }
@@ -48,7 +48,7 @@ function Get-WinstPageAddressSpec {
         return @{ Error = 'source.thenLink 与 source.thenClick 只能写一个：两者都是「进 link 找到的中间页再取地址」——thenLink 抓中间页 HTML 重新定位链接，thenClick 用无头浏览器点按钮取下载事件' }
     }
     if ($null -ne $thenLinkSpec) {
-        $thenLinkLocator = Get-EntryValue -Entry $thenLinkSpec -Key 'link' -Default $null
+        $thenLinkLocator = Get-EntryValue -Entry $thenLinkSpec -Key 'link'
         if ($null -ne $thenLinkLocator) {
             $hasCondition = $false
             foreach ($key in @('class', 'id', 'text', 'href')) {
@@ -80,8 +80,9 @@ function Get-WinstPageAddressSpec {
     }
 
     $hrefRule = $null
-    if ((Get-EntryString -Entry $linkSpec -Key 'href').Trim()) {
-        $hrefRule = New-MatchRule -Rule (Get-EntryString -Entry $linkSpec -Key 'href') -Kind '链接地址'
+    $href = Get-EntryString -Entry $linkSpec -Key 'href'
+    if ($href.Trim()) {
+        $hrefRule = New-MatchRule -Rule $href -Kind '链接地址'
         if (-not $hrefRule.Ok) { return @{ Error = [string]$hrefRule.Error } }
     }
 

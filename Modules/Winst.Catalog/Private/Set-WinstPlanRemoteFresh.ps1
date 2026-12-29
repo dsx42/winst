@@ -35,7 +35,7 @@ function Set-WinstPlanRemoteFresh {
     $compared = 0
     $changed = $false
     $checksumUnavailable = $false
-    $hasDeclaredChecksum = [bool]((Get-EntryString -Entry $file -Key 'hash').Trim() -or
+    $hasDeclaredChecksum = ((Get-EntryString -Entry $file -Key 'hash').Trim() -or
         (Get-EntryString -Entry $file -Key 'hashFile').Trim())
 
     if ($hasDeclaredChecksum) {
@@ -62,7 +62,7 @@ function Set-WinstPlanRemoteFresh {
     $evaluateHttp = -not $compareInfo.IsDefault -or -not $hasDeclaredChecksum
     $needsHttp = $evaluateHttp -and $httpCriteria.Count -gt 0
     if ($needsHttp -and $sameOrigin -and -not $paste) {
-        $headers = Get-WinstPageDownloadHeaders -Context $Context -Plan $Plan -SourceName $Plan.manifestOrigin -Id $id -Index 0 -Url $url
+        $headers = Get-WinstPageDownloadHeaders -Context $Context -Plan $Plan -SourceName $Plan.manifestOrigin -Id $id -Url $url
         $validators = Get-WinstRemoteValidators -Context $Context -Uri $url -Headers $headers
         if ($validators.Ok) {
             if ($null -ne $validators.Size) { $file['size'] = $validators.Size }

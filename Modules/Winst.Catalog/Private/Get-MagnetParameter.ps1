@@ -12,7 +12,7 @@ function Get-MagnetParameter {
     )
 
     if (-not $Uri) { return '' }
-    $query = [string]$Uri
+    $query = $Uri
     $q = $query.IndexOf('?')
     if ($q -ge 0) { $query = $query.Substring($q + 1) }
 

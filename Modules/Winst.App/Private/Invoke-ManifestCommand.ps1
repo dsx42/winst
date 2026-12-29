@@ -43,30 +43,23 @@ function Invoke-ManifestCommand {
         return 0
     }
 
-    if ($sub -eq 'add') {
-        $result = Add-RemoteManifest -Context $Context -RepoOrUrl $positional[0]
-        Write-Host ''
-        if ($result.Success) {
-            Write-Host ('  {0}' -f $result.Message) -ForegroundColor Green
-            return 0
-        }
-        Write-Host ('  {0}' -f $result.Message) -ForegroundColor Yellow
-        return 1
-    }
-
-    if ($sub -eq 'remove') {
-        $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
-        $result = Remove-RemoteManifest -Context $Context -Name $positional[0] -DryRun:$dryRun
-        Write-Host ''
-        if ($result.Success) {
-            Write-Host ('  {0}' -f $result.Message) -ForegroundColor Green
-            return 0
-        }
-        Write-Host ('  {0}' -f $result.Message) -ForegroundColor Yellow
-        return 1
-    }
-
     $options = Get-WinstState -Name WinstOptions
+    if ($sub -in @('add', 'remove')) {
+        if ($sub -eq 'add') {
+            $result = Add-RemoteManifest -Context $Context -RepoOrUrl $positional[0]
+        } else {
+            $dryRun = $options -and $options.DryRun
+            $result = Remove-RemoteManifest -Context $Context -Name $positional[0] -DryRun:$dryRun
+        }
+        Write-Host ''
+        if ($result.Success) {
+            Write-Host ('  {0}' -f $result.Message) -ForegroundColor Green
+            return 0
+        }
+        Write-Host ('  {0}' -f $result.Message) -ForegroundColor Yellow
+        return 1
+    }
+
     if ($options -and $options.Offline) {
         Write-Host ''
         Write-Host '  离线模式（--offline）下不能刷新软件源，请移除 --offline 后重试。' -ForegroundColor Yellow

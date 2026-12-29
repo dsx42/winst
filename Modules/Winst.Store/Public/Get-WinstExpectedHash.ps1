@@ -6,26 +6,28 @@ function Get-WinstExpectedHash {
         取某个文件「应该」有的摘要：files[].hash 字面值，或 hashFile + hashFrom 从官方校验文件里取。
         算法由摘要长度决定（32 = MD5 / 40 = SHA1 / 64 = SHA256 / 128 = SHA512）。
     .OUTPUTS
-        @{ Ok; Hash; Algorithm; Label; Skipped; Error; Network; HashFile; HashFrom }
+        @{ Ok; Hash; Algorithm; Label; Skipped; Error; Network; HashFile; HashFrom; Refresh }
     .DESCRIPTION
-        Hash 为空串表示该文件未声明校验（Skipped = $true）；Ok = $false 表示校验文件抓取 / 解析失败。
+        Skipped 表示未声明校验。Ok 为假时，Refresh 为真表示须先恢复浏览器会话，其余情况见 Error。
     #>
     param(
         [hashtable]$Context,
         [Parameter(Mandatory = $true)][string]$FileName,
         $FileDecl,
         [switch]$Offline,
-        $CachedMeta = $null,
-        [string]$FileUrl = '',
+        $CachedMeta,
+        [string]$FileUrl,
         # 这个文件自己的版本（指纹的版本维度）；跟随主包版本的附加文件传空
-        [string]$FileVersion = '',
+        [string]$FileVersion,
         # files[].compare 含 checksum 时用：不吃「指纹命中复用已有远端摘要」，强制重取校验文件
-        [switch]$IgnoreCachedHash
+        [switch]$IgnoreCachedHash,
+        # 原浏览器会话已过期，只允许复用匹配的摘要，远端校验文件须等待重新取址。
+        [switch]$DeferRemote
     )
 
     $result = @{
         Ok = $true; Hash = ''; Algorithm = ''; Label = 'sha256'; Skipped = $true; Error = ''
-        HashFile = ''; HashFrom = ''; Network = $false
+        HashFile = ''; HashFrom = ''; Network = $false; Refresh = $false
     }
     if ($null -eq $FileDecl) { return $result }
 
@@ -82,6 +84,14 @@ function Get-WinstExpectedHash {
         $result.Ok = $false
         $result.Skipped = $false
         $result.Error = ('严格离线模式无法验证 {0}：缓存索引没有与当前 hashFile 声明匹配的已验证校验值；请先在联网环境刷新缓存' -f $FileName)
+        return $result
+    }
+
+    if ($DeferRemote) {
+        $result.Ok = $false
+        $result.Skipped = $false
+        $result.Refresh = $true
+        $result.Error = '浏览器会话已失效，将重新取址后读取校验文件'
         return $result
     }
 

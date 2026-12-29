@@ -27,8 +27,10 @@ function Invoke-WinstPostInstallCopy {
         $toPath = [string]$toResolved.Path
 
         try { $hits = @(Get-Item -Path $fromPath -Force -ErrorAction SilentlyContinue) } catch { $hits = @() }
+        $move = Get-EntryBool -Entry $rule -Key 'move'
+        $action = if ($move) { '改名' } else { '复制' }
         if ($hits.Count -eq 0) {
-            return @{ Ok = $false; Error = ('要{0}的文件不存在：{1}' -f $(if (Get-EntryBool -Entry $rule -Key 'move') { '改名' } else { '复制' }), $fromPath) }
+            return @{ Ok = $false; Error = ('要{0}的文件不存在：{1}' -f $action, $fromPath) }
         }
         if ($hits.Count -gt 1) {
             $names = @($hits | ForEach-Object { $_.Name })
@@ -48,7 +50,7 @@ function Invoke-WinstPostInstallCopy {
             $null = New-Item -ItemType Directory -Path $toParent -Force -ErrorAction SilentlyContinue
         }
         try {
-            if (Get-EntryBool -Entry $rule -Key 'move') {
+            if ($move) {
                 if (-not $source.PSIsContainer -and [IO.Path]::GetExtension($toPath) -ieq '.exe' -and $source.Extension -ine '.exe') {
                     throw ('不能将 {0} 改名为 .exe 文件' -f $source.Name)
                 }
@@ -57,7 +59,7 @@ function Invoke-WinstPostInstallCopy {
                 Copy-Item -LiteralPath $source.FullName -Destination $toPath -Force -ErrorAction Stop
             }
         } catch {
-            return @{ Ok = $false; Error = ('{0} 失败：{1}' -f $(if (Get-EntryBool -Entry $rule -Key 'move') { '改名' } else { '复制' }), $_.Exception.Message) }
+            return @{ Ok = $false; Error = ('{0} 失败：{1}' -f $action, $_.Exception.Message) }
         }
     }
     return @{ Ok = $true; Error = '' }

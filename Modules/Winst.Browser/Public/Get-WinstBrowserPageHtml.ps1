@@ -5,7 +5,7 @@ function Get-WinstBrowserPageHtml {
     .SYNOPSIS
         用系统自带的 Microsoft Edge（无头模式）抓取页面 HTML（page 源声明 fetchWith: browser 时使用）。
     .DESCRIPTION
-        与浏览器一致地访问页面：真实 User-Agent（Get-WinstBrowserHeaders）、禁用 UA-CH 客户端提示
+        按实际启动的 Edge 版本设置 User-Agent，禁用 UA-CH 客户端提示
         （不禁用的话无头模式会自报 HeadlessChrome，同样被站点拒绝）、限时等待后输出 DOM。
         浏览器用户数据目录指向**进程级复用的临时 profile**（Get-WinstBrowserProfileDir，不碰用户正在
         使用的浏览器配置）：每次新建 profile 会反复触发新用户目录的首次运行导入器扫描，又慢又吵；
@@ -69,11 +69,18 @@ function Get-WinstBrowserPageHtml {
     }
     $result.Engine = Split-Path -Leaf $exe
 
-    $ua = (Get-WinstBrowserHeaders)['User-Agent']
+    $ua = Get-WinstBrowserUserAgent -BrowserExe $exe
 
     $attempts = @(Get-WinstProxyAttempts -Context $Context)
     $lastError = ''
+    $options = Get-WinstState -Name WinstOptions
     foreach ($proxyUrl in $attempts) {
+        foreach ($value in @($ua, $Url, $proxyUrl)) {
+            if (-not (Test-WinstArgumentSafe -Value $value)) {
+                $result.Error = '浏览器参数含双引号或控制字符，请检查页面和代理地址'
+                return $result
+            }
+        }
         # 同一代理最多两轮：第一轮用复用的 profile，失败后删掉它、第二轮自动换新目录
         for ($round = 1; $round -le 2; $round++) {
             if ([datetime]::UtcNow -ge $deadline) { $lastError = '浏览器操作已达到整体超时限制'; break }
@@ -86,13 +93,7 @@ function Get-WinstBrowserPageHtml {
                 # %TEMP%，用户名带空格时（C:\Users\John Smith\...）不加引号会被空格截断，
                 # 浏览器会把后半段当成要打开的地址，profile 落到非预期位置
                 $argList = @(
-                    '--headless=new'
-                    '--disable-gpu'
-                    '--no-first-run'
-                    '--no-default-browser-check'
-                    '--disable-extensions'
-                    '--disable-features=UserAgentClientHint'
-                    '--disable-blink-features=AutomationControlled'
+                    Get-WinstHeadlessBrowserArguments
                     ('--user-agent=' + (Format-WinstCommandArgument -Value $ua))
                     ('--user-data-dir=' + (Format-WinstCommandArgument -Value $profileDir))
                     '--virtual-time-budget=8000'
@@ -101,7 +102,7 @@ function Get-WinstBrowserPageHtml {
                 $argList += '--dump-dom'
                 $argList += (Format-WinstCommandArgument -Value $Url)
 
-                if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+                if ($options -and $options.Verbose) {
                     $note = ''
                     if ($proxyUrl) { $note = ('（代理 {0}）' -f $proxyUrl) }
                     Write-Host ('  [verbose] 用系统浏览器抓取 {0}{1}' -f $Url, $note) -ForegroundColor DarkGray

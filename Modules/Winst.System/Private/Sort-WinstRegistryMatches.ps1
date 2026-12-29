@@ -6,7 +6,7 @@ function Sort-WinstRegistryMatches {
     $preferred = @()
     $others = @()
     if ($InstallDir) {
-        $expected = ([string]$InstallDir).TrimEnd('\')
+        $expected = $InstallDir.TrimEnd('\')
         foreach ($hit in $hits) {
             $location = ConvertTo-WinstDirPath -Text (Get-EntryString -Entry $hit -Key 'InstallLocation')
             if ($location -and $location -ieq $expected) { $preferred += $hit } else { $others += $hit }

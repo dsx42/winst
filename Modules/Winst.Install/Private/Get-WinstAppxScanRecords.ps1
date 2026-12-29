@@ -13,7 +13,7 @@ function Get-WinstAppxScanRecords {
     $appxIds = @()
     foreach ($id in @($Plan.Keys)) {
         if ($Found.Contains($id)) { continue }
-        $detect = Get-EntryValue -Entry $Plan[$id] -Key 'detect' -Default $null
+        $detect = Get-EntryValue -Entry $Plan[$id] -Key 'detect'
         if ((Get-EntryString -Entry $detect -Key 'method').Trim().ToLowerInvariant() -eq 'appx') { $appxIds += $id }
     }
     if ($appxIds.Count -eq 0) { return }
@@ -21,7 +21,7 @@ function Get-WinstAppxScanRecords {
     if (-not $Quiet) { Write-Host '  正在扫描系统应用包记录 …' -ForegroundColor Gray }
     foreach ($id in $appxIds) {
         $app = $Plan[$id]
-        $detectResult = Get-WinstDetectedVersion -Context $Context -Plan $app -InstallDir ''
+        $detectResult = Get-WinstDetectedVersion -Context $Context -Plan $app
         if (-not [bool]$detectResult.QuerySucceeded) {
             Write-Host ('    {0} 的应用包查询未完成：{1}' -f $id, $detectResult.Note) -ForegroundColor Yellow
             continue

@@ -13,7 +13,7 @@ function Get-WinstUpdateEntrySnapshot {
     $remoteFresh = Get-EntryString -Entry $plan -Key 'remoteFresh'
     if ($latest -ieq 'unknown') { $latest = '' }
 
-    $comparable = [bool]($InstalledVersion -and $InstalledVersion -ine 'unknown')
+    $comparable = ($InstalledVersion -and $InstalledVersion -ine 'unknown')
     $cmp = 0
     if ($comparable -and $latest) { $cmp = Compare-WinstVersion -A $latest -B $InstalledVersion }
 

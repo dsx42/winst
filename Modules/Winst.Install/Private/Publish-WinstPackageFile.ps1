@@ -6,7 +6,7 @@ function Publish-WinstPackageFile {
         校验下载文件，保留完成记录，移动成功后交给调用方登记缓存。
     #>
     param($Context, $FilePlan, $Plan, [string]$SourceName, $Download, $Expected,
-        [string]$DestDir, [switch]$Recover, [switch]$Offline)
+        [string]$DestDir, [switch]$Recover, [switch]$Offline, [switch]$CheckOnly, [switch]$StageOnly, $ExpectedSize)
 
     $name = $FilePlan['Name']
     $target = $FilePlan['Target']
@@ -19,6 +19,29 @@ function Publish-WinstPackageFile {
         return @{ Ok = $false; Network = $false; Action = 'Redownload'; Error = ('无法将 {0} 改名为 {1}，文件已保留。' -f (Split-Path -Leaf $path), $name) }
     }
 
+    if (Get-EntryBool $FilePlan.Decl 'thenPasteUrl') {
+        # 预检和传输间直链可能失效，禁止把验证页或不完整的文件发布到缓存。
+        $actual = Split-Path -Leaf $path
+        if ($actual -ine $name -and $actual -ine (Get-EntryString $FilePlan.Decl 'sourceFileName')) {
+            if (-not $Recover) { $null = Reject-WinstPackageDownload -Download $Download -DestDir $DestDir }
+            return @{ Ok = $false; Network = $false; Action = 'Redownload'; Error = ('下载文件名与所选文件 {0} 不符。' -f $name) }
+        }
+        $stream = [IO.File]::OpenRead($path)
+        try {
+            $buffer = New-Object byte[] 4096
+            $count = $stream.Read($buffer, 0, $buffer.Length)
+            $prefix = [Text.Encoding]::UTF8.GetString($buffer, 0, $count)
+            $invalidSize = -not $count -or ($null -ne $ExpectedSize -and $stream.Length -ne $ExpectedSize)
+        } finally { $stream.Dispose() }
+        if ($invalidSize -or (Test-WinstHtmlResponse -Prefix $prefix)) {
+            if ($Recover -and $Download['NeedsHash']) {
+                return @{ Ok = $false; Network = $false; Action = 'Continue'; Error = ('{0} 未下载完成。' -f $name) }
+            }
+            if (-not $Recover) { $null = Reject-WinstPackageDownload -Download $Download -DestDir $DestDir }
+            return @{ Ok = $false; Network = $false; Action = 'Redownload'
+                Error = ('{0} 的直链返回了空文件、长度不符的文件或 HTML 页面。' -f $name) }
+        }
+    }
     $check = Test-WinstFileIntegrity -FilePath $path -Expected $Expected
     $record = $Download['Record']
     $verified = Get-EntryString $record 'verified'
@@ -31,6 +54,7 @@ function Publish-WinstPackageFile {
         if (-not $Recover) { $path = Reject-WinstPackageDownload -Download $Download -DestDir $DestDir }
         return @{ Ok = $false; Network = $false; Action = 'Redownload'; Error = ('{0} 校验失败：{1}。文件保留在 {2}' -f $name, $reason, $path) }
     }
+    if ($CheckOnly) { return @{ Ok = $true } }
     if (-not $record) {
         $record = @{ mode = 'local'; workId = (Split-Path -Leaf $Download.WorkDir); version = (Get-EntryString $FilePlan.Decl 'version')
             urlFingerprint = (Get-WinstDownloadFingerprint -Text $url); hash = $Expected.Hash; sourceName = $SourceName; packageVersion = [string]$Plan.version }
@@ -49,6 +73,8 @@ function Publish-WinstPackageFile {
     }
     $Download['FileName'] = $name
     $Download['Record'] = $record
+    # 前置取包只保留已校验的完成记录，执行时按原顺序处理取版附件、移动和登记。
+    if ($StageOnly) { return @{ Ok = $true; Download = $Download } }
     if (-not $Download['InPlace']) {
         try {
             Assert-WinstSafeWritePath -Path $target

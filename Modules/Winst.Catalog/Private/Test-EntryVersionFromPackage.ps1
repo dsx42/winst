@@ -15,6 +15,6 @@ function Test-EntryVersionFromPackage {
     #>
     param($Entry)
 
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     return ((Get-EntryString -Entry $source -Key 'versionFrom').Trim().ToLowerInvariant() -eq 'package')
 }

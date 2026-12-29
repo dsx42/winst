@@ -15,7 +15,7 @@ function Get-VersionKeyValue {
     if (-not $Text -or -not $Key) { return $result }
 
     $segments = @()
-    foreach ($segment in ([string]$Key).Split('.')) {
+    foreach ($segment in $Key.Split('.')) {
         if ($segment -and $segment.Trim()) { $segments += $segment.Trim() }
     }
     if ($segments.Count -eq 0) { return $result }

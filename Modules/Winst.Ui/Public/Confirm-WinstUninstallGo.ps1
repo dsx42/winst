@@ -19,9 +19,7 @@ function Confirm-WinstUninstallGo {
         Write-Host ''
         Write-Host '  y) 确认卸载' -ForegroundColor White
         Write-Host '  回车 / 其它任意输入 = 取消' -ForegroundColor DarkGray
-        $text = Read-WinstAnswerText -Prompt '  请输入（y = 继续）'
-
-        if ($text -notmatch '^(?i)y(es)?$') {
+        if (-not (Read-WinstConfirm -Prompt '  请输入（y = 继续）' -Default 'n')) {
             Write-Host '  已取消。' -ForegroundColor DarkGray
             return @{ Proceed = $false; Preview = $false }
         }

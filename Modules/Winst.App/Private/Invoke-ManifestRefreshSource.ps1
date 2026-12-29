@@ -8,7 +8,7 @@ function Invoke-ManifestRefreshSource {
         供「管理软件源」的详情页、刷新全部、「检查更新」之外的刷新入口共用，
         保证同一个动作在哪儿都输出同样的内容与口径。
     .OUTPUTS
-        @{ Ok = <bool>; Network = <bool>; ResolveFailed = <int>; Retained = <int>; Total = <int> }
+        @{ Ok = <bool>; Network = <bool>; ResolveFailed = <int>; Retained = <int> }
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
@@ -21,7 +21,7 @@ function Invoke-ManifestRefreshSource {
     $r = Update-ManifestSource -Context $Context -Source $Source
     $result = @{
         Ok = [bool]$r.Success; Network = [bool]$r.Network
-        ResolveFailed = [int]$r.ResolveFailed; Retained = [int]$r.Retained; Total = [int]$r.Total
+        ResolveFailed = [int]$r.ResolveFailed; Retained = [int]$r.Retained
     }
 
     if (-not $r.Success) {
@@ -31,8 +31,9 @@ function Invoke-ManifestRefreshSource {
 
     Write-Host ('    {0}: {1}' -f $name, $r.Message) -ForegroundColor Green
     if ($r.Total -gt 0) {
+        $options = Get-WinstState -Name WinstOptions
         Show-ManifestResolution -Context $Context -Name $name -Apps $r.Apps `
-            -Preview:([bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun))
+            -Preview:($options -and $options.DryRun)
     }
     return $result
 }

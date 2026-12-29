@@ -39,7 +39,7 @@ function Remove-WinstCachedPackage {
         return $result
     }
     $options = Get-WinstState -Name WinstOptions
-    $dryRun = [bool]($options -and $options.DryRun)
+    $dryRun = $options -and $options.DryRun
     $packageLock = $null
     if (-not (Test-Path -LiteralPath $Context.PkgDir -PathType Container)) {
         if ($AllowMissing) { $result.Ok = $true; $result.FailureKind = '' }

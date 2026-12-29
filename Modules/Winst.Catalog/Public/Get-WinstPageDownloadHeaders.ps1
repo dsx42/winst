@@ -16,10 +16,5 @@ function Get-WinstPageDownloadHeaders {
     $browser = Get-EntryValue $download 'browser'
     if ($null -ne $browser -and -not $browser) { return @{} }
 
-    $key = $Context.PkgDir, $SourceName, $Id -join [char]0
-    $records = (Get-WinstState -Name WinstPageDownloadHeaders)[$key]
-    if ($null -ne $records -and $Index -ge 0 -and $Index -lt $records.Count -and $records[$Index].Url -ceq $Url) {
-        return $records[$Index].Headers
-    }
-    return $null
+    return Get-WinstPageSessionHeaders -Context $Context -SourceName $SourceName -Id $Id -Index $Index -Url $Url
 }

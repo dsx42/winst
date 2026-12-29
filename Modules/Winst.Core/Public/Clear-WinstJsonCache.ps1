@@ -14,10 +14,10 @@ function Clear-WinstJsonCache {
     if (-not $cache) { return }
     if (-not $Path) { $cache.Clear(); return }
     try {
-        $cache.Remove([string]$Path)
+        $cache.Remove($Path)
         # 缓存索引把「整个 Read-WinstCacheIndex 结果」挂在派生键下，写索引文件时一并失效
-        $cache.Remove('cache-index|' + [string]$Path)
-        $cache.Remove('index-entries|' + [string]$Path)
-        $cache.Remove('list-count|' + [string]$Path)
+        $cache.Remove('cache-index|' + $Path)
+        $cache.Remove('index-entries|' + $Path)
+        $cache.Remove('list-count|' + $Path)
     } catch { }
 }

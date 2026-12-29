@@ -11,5 +11,5 @@ function Get-VersionKindPattern {
     #>
     param([string]$Kind)
 
-    return [string](Get-WinstVersionPatterns)[([string]$Kind).Trim()]
+    return [string](Get-WinstVersionPatterns)[$Kind.Trim()]
 }

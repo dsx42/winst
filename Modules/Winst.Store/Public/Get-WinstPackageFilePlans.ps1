@@ -27,6 +27,9 @@ function Get-WinstPackageFilePlans {
         [Parameter(Mandatory = $true)][string]$Id,
         $Files,
         [string]$ManifestOrigin,
+        [switch]$Browser,
+        # 重新取址时已核对的摘要仅适用于同一份新声明中的对应文件。
+        [hashtable]$ResolvedChecksums = @{},
         # 套件完整性检查只消费本地文件与匹配的校验信息。
         [switch]$Offline,
         [switch]$FreshMain,
@@ -41,16 +44,17 @@ function Get-WinstPackageFilePlans {
     if ($Index -and $Index.Contains($Id)) { $entry = $Index[$Id] }
 
     $options = Get-WinstState -Name WinstOptions
-    $offline = [bool]($Offline -or ($options -and $options.Offline))
-    $dryRun = [bool]($options -and $options.DryRun)
-    $canCheckRemote = [bool](-not $offline -and -not $dryRun)
+    $offline = ($Offline -or ($options -and $options.Offline))
+    $dryRun = $options -and $options.DryRun
+    $canCheckRemote = (-not $offline -and -not $dryRun)
 
     # 主包序号（files[] 第一条；$FreshMain 时它不沿用缓存，见上面的说明）
     $fileIndex = -1
     foreach ($file in @($Files)) {
         $fileIndex++
-        Get-WinstFilePlan -Context $Context -File $file -ManifestOrigin $ManifestOrigin -FileIndex $fileIndex -Dir $dir -Entry $entry `
+        Get-WinstFilePlan -Context $Context -Id $Id -File $file -ManifestOrigin $ManifestOrigin -FileIndex $fileIndex -Dir $dir -Entry $entry `
                 -Offline:$offline -CanCheckRemote:$canCheckRemote -FreshMain:($FreshMain -and $fileIndex -eq 0) `
+                -Browser:$Browser -ResolvedChecksum $ResolvedChecksums[$fileIndex] `
                 -UnchangedMainHash $UnchangedMainHash -FreshMainReason $FreshMainReason -RequireCurrent:($RequireCurrent -and $canCheckRemote)
     }
 }

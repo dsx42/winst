@@ -12,7 +12,7 @@ function Format-WinstBareVersionValue {
     #>
     param([string]$Text)
 
-    $one = ([string]$Text).Trim()
+    $one = $Text.Trim()
     if (-not $one) { return '' }
     # 多行 / 过长 / 含空白的都不是「一个版本号」，而是文档或文件名
     if ($one.Length -gt 64) { return '' }

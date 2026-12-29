@@ -7,17 +7,13 @@ function Invoke-WinstUpdateCustomLoop {
     .OUTPUTS
         @{ Executed; Updated; Failed }
     #>
-    param([hashtable]$Context, [string[]]$Targets, $Items = $null)
+    param([hashtable]$Context, [string[]]$Targets, $Items)
 
     $result = @{ Executed = $false; Updated = 0; Failed = 0 }
 
     if ($null -eq $Items) {
-        $overview = Get-WinstInstalledOverview -Context $Context
-        if (-not $overview.Ok) {
-            Write-Host ''
-            Write-Host ('  {0}' -f $overview.Error) -ForegroundColor Red
-            return $result
-        }
+        $overview = Get-WinstInstalledListOverview -Context $Context -NoWarning
+        if (-not $overview.Ok) { return $result }
         $Items = @($overview.Items)
     }
     $itemById = New-WinstOrdinalDictionary
@@ -26,6 +22,7 @@ function Invoke-WinstUpdateCustomLoop {
         if ($oneId -and -not $itemById.Contains($oneId)) { $itemById[$oneId] = $one }
     }
 
+    $choices = New-WinstOrdinalDictionary
     foreach ($id in @($Targets)) {
         if ((Get-WinstState -Name WinstQuitRequested)) { return $result }
         $item = $null
@@ -36,25 +33,27 @@ function Invoke-WinstUpdateCustomLoop {
             continue
         }
 
-        $customResult = @{ Cancelled = $true }
+        $choice = $null
         if ($item['Row']) {
-            # 复用「已装软件 → c」的完整流程（选方式 → 选来源 → 同版本 / 低版本按强制处理 → 确认执行）
-            $customResult = Invoke-WinstUpdateCustom -Context $Context -Item $item
-        } else {
-            Write-Host ('  {0}: 软件源里没有这个软件，改成按默认来源更新。' -f [string]$item['DisplayName']) -ForegroundColor DarkYellow
+            $choice = Select-WinstCustomUpdate -Context $Context -Item $item
         }
-
         if ((Get-WinstState -Name WinstQuitRequested)) { return $result }
-        if ($customResult.Cancelled) {
-            Write-Host ('  将按默认来源更新这 1 个软件（更新方式为{0}）。' -f (Get-WinstUpdateModeName -Context $Context)) -ForegroundColor Gray
-            $updated = Invoke-WinstUpdateTargets -Context $Context -Ids @($id) -Yes
-            $customResult = ConvertFrom-WinstUpdateTargetsResult -Result $updated
+        if (-not $choice) {
+            Write-Host ('  将按默认来源更新「{0}」（更新方式为{1}）。' -f $item['DisplayName'], (Get-WinstUpdateModeName -Context $Context)) -ForegroundColor Gray
+            $choice = @{ Yes = $true }
         }
-
-        $result.Updated += [int]$customResult.Updated
-        $result.Executed = $true
-        $result.Failed += [int]$customResult.Failed
+        $choices[$id] = $choice
     }
 
+    if ($choices.Count) {
+        $done = Invoke-WinstUpdateTargets -Context $Context -Ids @($choices.Keys) -Choices $choices
+        $result.Executed = $true
+        $result.Updated = [int]$done.Updated
+        $result.Failed += [int]$done.Failed
+        if (-not $done.Ok -and -not $done.Failed) {
+            Write-Host ('  更新未完成（退出码 {0}）。' -f $done.ExitCode) -ForegroundColor Red
+            $result.Failed++
+        }
+    }
     return $result
 }

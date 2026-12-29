@@ -11,9 +11,9 @@ function Set-WinstSelfTree {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory = $true)][string]$InstallDir,
-        [string]$ArchivePath = '',
-        [string]$SourceDir = '',
-        [string]$FallbackSourcePath = ''
+        [string]$ArchivePath,
+        [string]$SourceDir,
+        [string]$FallbackSourcePath
     )
 
     try {
@@ -38,7 +38,7 @@ function Set-WinstSelfTree {
                             $sourcePattern = [Management.Automation.WildcardPattern]::Escape((ConvertTo-WinstExtendedPath $SourceDir)) + '\*'
                             Copy-Item -Path $sourcePattern -Destination $stageIo -Recurse -Force -ErrorAction Stop
                         } else {
-                            foreach ($required in @('winst.ps1', 'winst.cmd', 'LICENSE', 'Modules')) {
+                            foreach ($required in @(Get-WinstRuntimeFileNames -IncludeLauncher) + 'Modules') {
                                 $item = Join-WinstPath $inputDir $required
                                 Assert-WinstSafeWritePath -Path $item
                                 Copy-Item -LiteralPath (ConvertTo-WinstExtendedPath $item) -Destination $stageIo -Recurse -Force -ErrorAction Stop

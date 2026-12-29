@@ -28,7 +28,7 @@ function Get-WinstPackageDerivedVersion {
         $result.Error = '缓存里没有可读的安装包'
         return $result
     }
-    $spec = Get-EntryValue -Entry $Plan -Key 'packageVersion' -Default $null
+    $spec = Get-EntryValue -Entry $Plan -Key 'packageVersion'
 
     if ($null -ne $spec) {
         $sevenZip = ''

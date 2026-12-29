@@ -33,7 +33,7 @@ function Resolve-WinstUncInput {
         IsLocalDrive  = $false
     }
 
-    $text = ([string]$Value).Trim()
+    $text = $Value.Trim()
     # 用户常从资源管理器复制到带引号的路径
     if ($text.Length -ge 2 -and $text.StartsWith('"') -and $text.EndsWith('"')) {
         $text = $text.Substring(1, $text.Length - 2).Trim()
@@ -50,7 +50,7 @@ function Resolve-WinstUncInput {
         $letter = $Matches[1].ToUpperInvariant()
         try { $driveType = (New-Object IO.DriveInfo($letter)).DriveType.ToString() } catch { $driveType = 'NoRootDirectory' }
 
-        if ($driveType -eq 'Fixed' -or $driveType -eq 'Removable' -or $driveType -eq 'CDRom' -or $driveType -eq 'Ram') {
+        if ($driveType -in @('Fixed', 'Removable', 'CDRom', 'Ram')) {
             $result.IsLocalDrive = $true
             $result.Ok = $true
             $result.Path = $text

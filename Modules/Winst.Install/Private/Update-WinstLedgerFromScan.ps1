@@ -26,7 +26,7 @@ function Update-WinstLedgerFromScan {
                 $Counters.Kept++
                 $detectMethod = 'none'
                 if (-not [bool]$info['DirOnly'] -and $Plan.Contains($id)) {
-                    $detectBlock = Get-EntryValue -Entry $Plan[$id] -Key 'detect' -Default $null
+                    $detectBlock = Get-EntryValue -Entry $Plan[$id] -Key 'detect'
                     $detectMethod = (Get-EntryString -Entry $detectBlock -Key 'method').Trim().ToLowerInvariant()
                     if (-not $detectMethod) { $detectMethod = 'none' }
                 }
@@ -44,8 +44,8 @@ function Update-WinstLedgerFromScan {
 
             $versionChanged = ($existingVersion -cne $detected)
             $detectedDir = Get-EntryString -Entry $info -Key 'InstallDir'
-            $verifiedInstaller = [bool]((Get-EntryString -Entry $info -Key 'Type') -eq 'installer' -and (Get-EntryBool -Entry $info -Key 'VerifiedIdentity'))
-            $dirChanged = [bool]($verifiedInstaller -and $detectedDir -and $detectedDir -ine (Get-EntryString -Entry $existing -Key 'installDir'))
+            $verifiedInstaller = ((Get-EntryString -Entry $info -Key 'Type') -eq 'installer' -and (Get-EntryBool -Entry $info -Key 'VerifiedIdentity'))
+            $dirChanged = ($verifiedInstaller -and $detectedDir -and $detectedDir -ine (Get-EntryString -Entry $existing -Key 'installDir'))
             $uninstallSnapshot = $null
             $nameChanged = $false
             $origin = Get-EntryString -Entry $existing -Key 'manifestOrigin'
@@ -56,10 +56,10 @@ function Update-WinstLedgerFromScan {
             if ($verifiedInstaller -and $sameSource -and $Plan.Contains($id)) {
                 # 身份已由当前系统记录确认，才把快照中的名称规则同步为当前精确规则；其它卸载设置仍沿用快照。
                 $currentSnapshot = Get-WinstUninstallSnapshotFromPlan -Plan $Plan[$id]
-                $uninstallSnapshot = ConvertTo-WinstUninstallSnapshot -Block (Get-EntryValue -Entry $existing -Key 'uninstall' -Default $null)
+                $uninstallSnapshot = ConvertTo-WinstUninstallSnapshot -Block (Get-EntryValue -Entry $existing -Key 'uninstall')
                 $currentNames = @($currentSnapshot['nameRule'] | Where-Object { $null -ne $_ -and [string]$_ })
                 $savedNames = @($uninstallSnapshot['nameRule'])
-                $nameChanged = [bool]($currentNames.Count -gt 0 -and (ConvertTo-Json -InputObject $currentNames -Compress) -cne (ConvertTo-Json -InputObject $savedNames -Compress))
+                $nameChanged = ($currentNames.Count -gt 0 -and (ConvertTo-Json -InputObject $currentNames -Compress) -cne (ConvertTo-Json -InputObject $savedNames -Compress))
                 if ($nameChanged) {
                     $currentMethod = Get-EntryString -Entry $currentSnapshot -Key 'method'
                     $savedMethod = Get-EntryString -Entry $uninstallSnapshot -Key 'method'

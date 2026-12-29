@@ -61,10 +61,10 @@ function ConvertTo-WinstInstalledEntry {
         if (-not $name) { continue }
         if ($scope -ne 'Machine') { $scope = 'User' }
         $normalizedEnv = [ordered]@{ name = $name; scope = $scope }
-        $existed = Get-EntryValue -Entry $item -Key 'existed' -Default $null
+        $existed = Get-EntryValue -Entry $item -Key 'existed'
         if ($null -ne $existed) {
             $normalizedEnv['existed'] = Get-EntryBool -Entry $item -Key 'existed'
-            if ($null -ne (Get-EntryValue -Entry $item -Key 'previous' -Default $null)) {
+            if ($null -ne (Get-EntryValue -Entry $item -Key 'previous')) {
                 $normalizedEnv['previous'] = Get-EntryString -Entry $item -Key 'previous'
             }
         }

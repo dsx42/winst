@@ -22,13 +22,14 @@ function Get-WinstAllResolvedApps {
     $options = Get-WinstState -Name WinstOptions
     $allowRefresh = -not ($options -and ($options.Offline -or $options.DryRun))
 
+    $refreshed = Get-WinstState -Name WinstCatalogRefreshed
     $snapshot = @(foreach ($source in @(Get-ManifestSourceList -Context $Context)) {
         $name = [string]$source['name']
         if (-not $name) { continue }
 
         $apps = @(Get-ManifestResolvedApps -PkgDir $Context.PkgDir -Name $name)
-        if ($apps.Count -eq 0 -and $allowRefresh -and -not (Get-WinstState -Name WinstCatalogRefreshed).ContainsKey($name)) {
-            (Get-WinstState -Name WinstCatalogRefreshed)[$name] = $true
+        if ($apps.Count -eq 0 -and $allowRefresh -and -not $refreshed.ContainsKey($name)) {
+            $refreshed[$name] = $true
             Write-Host ('  正在读取软件源 {0} 的软件清单 …' -f $name) -ForegroundColor Gray
             $refresh = Update-ManifestSource -Context $Context -Source $source
             if ($refresh.Success) { $apps = @($refresh.Apps) }

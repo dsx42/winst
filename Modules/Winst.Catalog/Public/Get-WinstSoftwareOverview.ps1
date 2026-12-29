@@ -11,7 +11,7 @@ function Get-WinstSoftwareOverview {
     .OUTPUTS
         @{ Ok; Error; Warning; Items }
     #>
-    param([Parameter(Mandatory = $true)][hashtable]$Context, [string]$OnlyId = '')
+    param([Parameter(Mandatory = $true)][hashtable]$Context, [string]$OnlyId)
 
     $result = @{ Ok = $false; Error = ''; Warning = ''; Items = @() }
 
@@ -26,11 +26,12 @@ function Get-WinstSoftwareOverview {
     if ($stateRead.Error) { $result.Warning = $stateRead.Error }
 
     # 缓存索引（目录已不存在的条目会被自动剔除）+ 各 id 目录里的真实文件与大小
-    $cacheIndex = New-WinstOrdinalDictionary
     if ($Context.PkgDir) {
         $cacheRead = Read-WinstCacheIndex -PkgDir $Context.PkgDir @scope
         if ($cacheRead.Error -and -not $result.Warning) { $result.Warning = $cacheRead.Error }
         $cacheIndex = $cacheRead.Index
+    } else {
+        $cacheIndex = New-WinstOrdinalDictionary
     }
 
     $packageDirs = Get-WinstPackageDirectoryMap -PkgDir $Context.PkgDir @scope

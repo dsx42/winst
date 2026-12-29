@@ -98,29 +98,23 @@ function Update-ManifestSource {
         $result.Total = $entries.Count
 
         $options = Get-WinstState -Name WinstOptions
-        if ($options -and $options.DryRun) {
-            $result.Success = $true
-            $result.Version = $manifestVersion
-            $result.Message = Format-WinstManifestRefreshMessage -IsLocal:$isLocal -ReusedFromCache:$reusedFromCache `
-                -Version $manifestVersion -EntryCount $entries.Count -Succeeded $succeeded -Failed $failed `
-                -ResolvedCount $resolvedCount -OnDemand:([bool]$onlySet) -Retained $retained
-            $result.Message = ('（预览）{0}（未保存）' -f $result.Message)
-            return $result
+        $preview = $options -and $options.DryRun
+        if (-not $preview) {
+            $save = Save-WinstManifestRefresh -Context $Context -Name $name -CachePath $cachePath -Content $content `
+                -WriteCache:$writeCache -TargetUrl $targetUrl -Version $manifestVersion -Apps $apps -FetchedAt $fetchedAt -OnlySet $onlySet -Entries $entries
+            if ($save.Error) {
+                $result.Message = [string]$save.Error
+                return $result
+            }
+            $result.Apps = $save.Apps
         }
 
-        $save = Save-WinstManifestRefresh -Context $Context -Name $name -CachePath $cachePath -Content $content `
-            -WriteCache:$writeCache -TargetUrl $targetUrl -Version $manifestVersion -Apps $apps -FetchedAt $fetchedAt -OnlySet $onlySet -Entries $entries
-        if ($save.Error) {
-            $result.Message = [string]$save.Error
-            return $result
-        }
-
-        $result.Apps = $save.Apps
         $result.Success = $true
         $result.Version = $manifestVersion
         $result.Message = Format-WinstManifestRefreshMessage -IsLocal:$isLocal -ReusedFromCache:$reusedFromCache `
             -Version $manifestVersion -EntryCount $entries.Count -Succeeded $succeeded -Failed $failed `
             -ResolvedCount $resolvedCount -OnDemand:([bool]$onlySet) -Retained $retained
+        if ($preview) { $result.Message = ('（预览）{0}（未保存）' -f $result.Message) }
         return $result
     } finally {
         # 提前返回或抛错时也让下次依赖查询重建索引，持久化和会话回退由写入方失效。

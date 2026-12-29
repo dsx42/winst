@@ -7,7 +7,7 @@ function Get-WinstInstalledFacet {
     #>
     param([hashtable]$Context, $Ledger, $Row, [hashtable]$Lookup)
 
-    $installed = [bool]($null -ne $Ledger)
+    $installed = ($null -ne $Ledger)
     $version = ''
     $dirMissing = $false
     $state = ''

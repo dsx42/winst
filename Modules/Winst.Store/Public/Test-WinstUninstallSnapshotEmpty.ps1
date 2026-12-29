@@ -13,6 +13,5 @@ function Test-WinstUninstallSnapshotEmpty {
     if ([string]$Snapshot['nameRule']) { return $false }
     if (@($Snapshot['removeEnv']).Count -gt 0) { return $false }
     if (@($Snapshot['removePaths']).Count -gt 0) { return $false }
-    if (@($Snapshot['commands']).Count -gt 0) { return $false }
-    return $true
+    return @($Snapshot['commands']).Count -eq 0
 }

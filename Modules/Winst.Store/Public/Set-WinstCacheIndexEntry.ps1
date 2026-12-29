@@ -21,7 +21,7 @@ function Set-WinstCacheIndexEntry {
         $Hashes,
         $ManifestHashes,
         $FileMeta,
-        [string]$DownloadedAt = ''
+        [string]$DownloadedAt
     )
 
     if (-not $DownloadedAt) {

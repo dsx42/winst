@@ -14,7 +14,7 @@ function Get-WinstPageIframeAnchors {
     $iframeUrls = @()
     foreach ($iframeTag in [regex]::Matches($html, '(?is)<iframe\b([^>]*)>')) {
         $src = (Get-HtmlAttributeValue -Attributes $iframeTag.Groups[1].Value -Name 'src').Trim()
-        if (-not $src -or $src -match '^(?i)(javascript:|data:|about:)') { continue }
+        if (-not $src -or $src -match '^(javascript:|data:|about:)') { continue }
         try { $iframeUrls += ([Uri]::new([Uri]$PageUrl, $src)).AbsoluteUri } catch { }
     }
     $iframeUrls = @(Get-DistinctValues -Values $iframeUrls) | Select-Object -First 3
@@ -28,7 +28,7 @@ function Get-WinstPageIframeAnchors {
         $html += (' ' + [string]$iframePage.Html)
         foreach ($anchor in @($iframePage.Anchors)) {
             $href = ([string]$anchor['Href']).Trim()
-            if (-not $href -or $href -match '^(?i)(javascript:|mailto:|#)') { continue }
+            if (-not $href -or $href -match '^(javascript:|mailto:|#)') { continue }
             try { $href = ([Uri]::new([Uri]$iframePage.BaseUrl, $href)).AbsoluteUri } catch { }
             $copy = Copy-WinstObjectShallow -InputObject $anchor
             $copy['Href'] = $href

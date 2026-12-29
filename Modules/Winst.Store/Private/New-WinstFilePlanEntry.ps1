@@ -12,11 +12,11 @@ function New-WinstFilePlanEntry {
     # 只有「这个文件自己的版本」才参与版本优先判定与索引记账：主包取软件源提供的版本；附加文件只有声明
     # versionListUrl 并独立取版时才有，其余跟随主包版本的记录只用于地址模板展开。
     # 旧解析锁里没有 versionOwned：主包按「有自身版本」处理，附加文件按「跟随主包版本」处理。
-    $ownedValue = Get-EntryValue -Entry $File -Key 'versionOwned' -Default $null
+    $ownedValue = Get-EntryValue -Entry $File -Key 'versionOwned'
     $versionOwned = ($FileIndex -eq 0)
     if ($null -ne $ownedValue) { $versionOwned = [bool]$ownedValue }
     $fileVersion = ''
-    if ($versionOwned) { $fileVersion = [string](Get-EntryString -Entry $File -Key 'version') }
+    if ($versionOwned) { $fileVersion = Get-EntryString -Entry $File -Key 'version' }
 
     return [ordered]@{
         Url                   = $Url
@@ -25,7 +25,7 @@ function New-WinstFilePlanEntry {
         Decl                  = $File
         Size                  = Get-EntryValue -Entry $File -Key 'size'
         FileVersion           = $fileVersion
-        Compare               = [string](Get-EntryString -Entry $File -Key 'compare')
+        Compare               = (Get-EntryString -Entry $File -Key 'compare')
         NeedDownload          = $true
         Reason                = ''
         Notice                = ''

@@ -10,7 +10,7 @@ function Get-WinstStripTopDirText {
     param($Install)
 
     $stripText = '去掉压缩包里最外层的文件夹'
-    $stripRaw = Get-EntryValue -Entry $Install -Key 'stripTopDir' -Default $null
+    $stripRaw = Get-EntryValue -Entry $Install -Key 'stripTopDir'
     if ($stripRaw -is [bool]) {
         if (-not $stripRaw) { $stripText = '原样解压，不做删减' }
     } elseif ($null -ne $stripRaw) {

@@ -15,11 +15,13 @@ function Invoke-WinstCommand {
 
     $name = $Command.Trim().ToLowerInvariant()
     $rest = @($Arguments)
-    if (($name -eq 'repair' -or $name -in @('--version','-v','version')) -and $rest.Count -gt 0) {
+    $isVersion = $name -in @('--version', '-v', 'version')
+    $isHelp = $name -in @('--help', '-h', 'help', '?', '-?')
+    if (($name -eq 'repair' -or $isVersion) -and $rest.Count -gt 0) {
         Write-Host ('  {0} 不接受额外参数。' -f $name) -ForegroundColor Yellow
         return 1
     }
-    if (($name -in @('--help','-h','help','?','-?')) -and
+    if ($isHelp -and
         ($rest.Count -gt 1 -or @($rest | Where-Object { $_.StartsWith('-') }).Count -gt 0)) {
         Write-Host '  help 只接受一个命令名。' -ForegroundColor Yellow
         return 1
@@ -28,30 +30,31 @@ function Invoke-WinstCommand {
     # 命令之前的 -v / --version / -h / --help 也在此处理（此时 Command 为空）
     if (-not $name -and $rest.Count -gt 0) {
         $first = ([string]$rest[0]).Trim()
-        if ($first -ieq '--version' -or $first -ieq '-v') {
+        if ($first -in @('--version', '-v')) {
             Write-Host (Get-WinstProductVersion)
             return 0
         }
-        if ($first -ieq '--help' -or $first -ieq '-h' -or $first -ieq '-?') {
+        if ($first -in @('--help', '-h', '-?')) {
             return (Show-WinstHelp)
         }
     }
 
-    if ($name -eq '--version' -or $name -eq '-v' -or $name -eq 'version') {
+    if ($isVersion) {
         Write-Host (Get-WinstProductVersion)
         return 0
     }
-    if ($name -eq '--help' -or $name -eq '-h' -or $name -eq 'help' -or $name -eq '?' -or $name -eq '-?') {
+    if ($isHelp) {
         $topic = ''
         if ($rest.Count -gt 0) { $topic = [string]$rest[0] }
         return (Show-WinstHelp -Command $topic)
     }
 
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.Offline) {
         Write-Host '  严格离线模式：本次不会联网（只用已有的解析结果与缓存；软件源要先刷新过一次才可见）。' -ForegroundColor DarkGray
     }
 
-    $ctx = New-WinstContext -Options (Get-WinstState -Name WinstOptions)
+    $ctx = New-WinstContext -Options $options
 
     switch ($name) {
         'search'    { return (Invoke-WinstSearchCommand -Context $ctx -Arguments $rest) }

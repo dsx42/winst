@@ -10,9 +10,7 @@ function Test-DownloadUrlForManifestCheck {
         等一律视为「无法判断」，只提示不报错，避免误伤。站点的人机校验（Cloudflare 挑战）单独成 'blocked'
         一态：它对非浏览器客户端回的就是 404，但文件是好的（JetBrains 的中国 CDN 即如此）。
 
-        **默认带浏览器式请求头**：部分站点（如 filezilla-project.org）按客户端特征拒绝自动化请求，
-        不带浏览器 UA 时返回 403 / 直接断开，判定退化为「无法判断（unknown）」。请求头在这里统一补上，
-        避免同一个地址在不同来源下得出不同结论（不同结论还会因缓存键含请求头而并存）。
+        有浏览器会话时传递实际请求头，其余情况由网络模块按目标地址选取浏览器标识。
     .OUTPUTS
         'ok' / 'missing' / 'blocked' / 'unknown' / 'skipped'
     #>
@@ -24,9 +22,6 @@ function Test-DownloadUrlForManifestCheck {
     )
 
     if ($Skip) { return 'skipped' }
-
-    # 未显式给请求头时用浏览器式请求头（见上方说明）
-    if (-not $Headers) { $Headers = Get-WinstBrowserHeaders }
 
     $probe = Get-WinstRemoteFileProbe -Uri $Url -Context $Context -Headers $Headers
     return $probe.State

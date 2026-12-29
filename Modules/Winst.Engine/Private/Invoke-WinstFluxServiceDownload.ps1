@@ -173,6 +173,10 @@ function Invoke-WinstFluxServiceDownload {
                 }
                 $statusCode = 0
                 $kind = Get-WinstFluxFailureKind -StatusCode ([ref]$statusCode) -Message (Get-EntryString $task 'errorMessage') -ReceivedBytes ([long]$received)
+                if ($LandingUrl -and $statusCode -in @(400,401,403,404,410) -and -not $record['rejected']) {
+                    $record['rejected'] = $true
+                    Set-WinstDownloadTaskRecord $DestDir $FileName $record
+                }
                 return @{ Ok = $false; FailureKind = $kind; StatusCode = $statusCode; Error = ('FluxDown 任务 {0} 下载失败（{1}），可在服务中查看详情' -f $id, $kind) }
             }
             if ($task.status -notin @(0,1,3,5) -and -not ($magnet -and $task.status -eq 'Metadata')) {

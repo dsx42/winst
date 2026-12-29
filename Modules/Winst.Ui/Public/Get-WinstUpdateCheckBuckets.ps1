@@ -24,7 +24,7 @@ function Get-WinstUpdateCheckBuckets {
 
     foreach ($one in @($Entries)) {
         $action = [string]$one['Action']
-        if ($action -eq 'check' -or $action -eq 'files') {
+        if ($action -in @('check', 'files')) {
             $updateEntries += $one
             if ($action -eq 'files') {
                 $companionUpdatable++
@@ -34,7 +34,7 @@ function Get-WinstUpdateCheckBuckets {
             }
             continue
         }
-        if ($action -eq 'unknown' -or $action -eq 'newer') { $uncomparable += $one }
+        if ($action -in @('unknown', 'newer')) { $uncomparable += $one }
         elseif ($action -eq 'failed') { $failedEntries += $one }
         elseif ($action -eq 'latest') { $latestCount++ }
     }

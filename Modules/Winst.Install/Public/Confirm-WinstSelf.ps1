@@ -21,17 +21,19 @@
 function Confirm-WinstSelf {
     <#
     .SYNOPSIS
-        未安装则安装 winst，已安装则检查并应用更新。
+        未安装则安装 winst，已安装则检查并应用更新。准备阶段只返回所需的下载计划。
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][hashtable]$Context
+        [Parameter(Mandatory = $true)][hashtable]$Context,
+        [switch]$Prepare
     )
 
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun) { return }
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.DryRun) { return }
     if ((Get-WinstState -Name WinstInstallingAppIds) -ccontains 'winst') { return }
     if ((Get-WinstState -Name WinstSelfChecked)) { return }
-    $null = Set-WinstState -Name WinstSelfChecked -Value ($true)
+    if (-not $Prepare) { $null = Set-WinstState -Name WinstSelfChecked -Value $true }
 
     $installDir = Join-WinstPath $Context.InstallRoot 'winst'
     $launcherPath = Join-WinstPath $installDir 'winst.cmd'
@@ -44,7 +46,14 @@ function Confirm-WinstSelf {
         $runningInstalledCopy = $false
     }
 
-    if (-not $runningInstalledCopy -and -not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
+    $installed = $runningInstalledCopy -or (Test-Path -LiteralPath $launcherPath -PathType Leaf)
+    if ($Prepare) {
+        if (-not (Get-EntryBool -Entry $options -Key 'Offline')) {
+            Add-WinstToolDownload -Context $Context -Id 'winst' -Installed:$installed
+        }
+        return
+    }
+    if (-not $installed) {
         $r = Install-WinstSelf -Context $Context
         if (-not $r.Ok) {
             Write-Host ('  winst 自动安装失败（不影响本次操作）: {0}' -f $r.Error) -ForegroundColor DarkYellow

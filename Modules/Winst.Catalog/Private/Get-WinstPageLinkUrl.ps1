@@ -1,5 +1,13 @@
 ﻿#Requires -Version 5.1
 
+function Resolve-WinstAnchorUrl {
+    param($Anchor, $Page)
+
+    $href = ([string]$Anchor['Href']).Trim()
+    if (-not $href -or $href -match '^(javascript:|mailto:|#)') { return '' }
+    try { return ([Uri]::new([Uri]$Page.BaseUrl, $href)).AbsoluteUri } catch { return $href }
+}
+
 function Get-WinstPageLinkUrl {
     <#
     .SYNOPSIS
@@ -38,10 +46,8 @@ function Get-WinstPageLinkUrl {
     $sessionByUrl = New-WinstOrdinalDictionary
     $absoluteUrls = @()
     foreach ($anchor in $matchedAnchors) {
-        $href = ([string]$anchor['Href']).Trim()
-        if (-not $href) { continue }
-        if ($href -match '^(?i)(javascript:|mailto:|#)') { continue }
-        try { $absolute = ([Uri]::new([Uri]$page.BaseUrl, $href)).AbsoluteUri } catch { $absolute = $href }
+        $absolute = Resolve-WinstAnchorUrl -Anchor $anchor -Page $page
+        if (-not $absolute) { continue }
         if (-not $sessionByUrl.Contains($absolute)) {
             $sessionByUrl[$absolute] = Get-EntryValue $anchor 'Session' -Default $page.Session
         }

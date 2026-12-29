@@ -21,7 +21,8 @@ function Invoke-SoftwareList {
 
     # 与「已装软件」「检查更新」同一口径：软件源刷新后按磁盘实际校对台账。
     # 本页的「能否更新」直接读台账版本，台账过期时列表会与实际更新结果对不上。预览模式跳过。
-    if (-not [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)) {
+    $options = Get-WinstState -Name WinstOptions
+    if (-not ($options -and $options.DryRun)) {
         Write-Host '  正在读取安装记录 …' -ForegroundColor Gray
         $null = Invoke-Repair -Context $Context -Quiet -SourcesReady
     }
@@ -42,16 +43,14 @@ function Invoke-SoftwareList {
 
         $item = $items[[int]$pick.Index]
         Show-WinstSoftwareDetail -Context $Context -Item $item
-        $packageTarget = [string]$item['BestVersion']
-        if ((Get-WinstRowRemoteFreshState -Row $item['Row']) -ieq 'changed') {
-            $packageTarget = Get-WinstRemoteFreshTargetText -Fresh 'changed'
-        }
-        Show-WinstSoftwareActionMenu -Item $item -PackageTarget $packageTarget
+        $view = Get-WinstListActionView -Item $item
+        $view.CanUpdatePackage = $view.IsDownload -and $item['CacheHas'] -and $item['HasPackageUpdate']
+        Show-WinstSoftwareActionMenu -View $view
 
         $text = Read-WinstAnswerText -Prompt '  请选择'
         if ((Test-WinstQuitKey -Text $text)) { Set-WinstQuit; return }
 
-        $acted = Invoke-WinstSoftwareListAction -Context $Context -Item $item -Text $text
+        $acted = Invoke-WinstSoftwareListAction -Context $Context -View $view -Text $text
         if (-not $acted) { continue }   # 回车 / 其它 = 返回列表
 
         # 安装 / 更新 / 卸载 / 删除安装包后重新载入列表，反映最新状态

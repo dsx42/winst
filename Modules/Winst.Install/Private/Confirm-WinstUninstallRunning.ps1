@@ -24,7 +24,7 @@ function Confirm-WinstUninstallRunning {
         $dirText = ([string]$d).Trim()
         if ($dirText) { $checkDirs += $dirText }
     }
-    $nonInteractive = [bool]($Yes -or (Test-WinstInputRedirected))
+    $nonInteractive = ($Yes -or (Test-WinstInputRedirected))
     $runningCheck = Confirm-WinstAppNotRunning -Plan $checkPlan `
         -InstallDir ([string]$Targets['InstallDir']) -ExtraDirs $checkDirs `
         -Action '卸载' -Kill:$Kill -NonInteractive:$nonInteractive

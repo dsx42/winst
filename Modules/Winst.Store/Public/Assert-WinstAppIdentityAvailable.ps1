@@ -5,7 +5,7 @@ function Assert-WinstAppIdentityAvailable {
     .SYNOPSIS
         在下载 / 覆盖前确认软件 id 不会占用其它大小写身份的台账、缓存或目录。
     #>
-    param([hashtable]$Context, [string]$Id, $State = $null, $Index = $null)
+    param([hashtable]$Context, [string]$Id, $State, $Index)
 
     if (-not (Test-WinstSafePathSegment -Name $Id)) { throw ('软件 id 不是合法的单层目录名：{0}' -f $Id) }
     if (Test-WinstReservedPackageId -Id $Id) { throw ('软件 id 使用了保留目录名：' + $Id) }

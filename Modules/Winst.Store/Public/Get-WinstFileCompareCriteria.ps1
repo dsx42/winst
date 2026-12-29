@@ -27,29 +27,23 @@ function Get-WinstFileCompareCriteria {
     foreach ($token in @([regex]::Split($raw, '[,;|\s]+'))) {
         $word = ([string]$token).Trim().ToLowerInvariant().Replace('-', '').Replace('_', '')
         if (-not $word) { continue }
-        switch ($word) {
-            'etag' { if ($criteria -notcontains 'etag') { $criteria += 'etag' } }
-            'lastmodified' { if ($criteria -notcontains 'lastmodified') { $criteria += 'lastmodified' } }
-            'lm' { if ($criteria -notcontains 'lastmodified') { $criteria += 'lastmodified' } }
-            'size' { if ($criteria -notcontains 'size') { $criteria += 'size' } }
-            'checksum' { if ($criteria -notcontains 'checksum') { $criteria += 'checksum' } }
-            'hash' { if ($criteria -notcontains 'checksum') { $criteria += 'checksum' } }
-            'fingerprint' { if ($criteria -notcontains 'checksum') { $criteria += 'checksum' } }
-            default { if ($invalid -notcontains [string]$token) { $invalid += [string]$token } }
+        if ($word -eq 'lm') { $word = 'lastmodified' }
+        if ($word -in @('hash', 'fingerprint')) { $word = 'checksum' }
+        if ($word -in @('etag', 'lastmodified', 'size', 'checksum')) {
+            if ($criteria -notcontains $word) { $criteria += $word }
+        } elseif ($invalid -notcontains $token) {
+            $invalid += $token
         }
     }
 
-    if ($criteria.Count -eq 0) {
-        $result.Invalid = @($invalid)
-        return $result
-    }
+    $result.Invalid = @($invalid)
+    if ($criteria.Count -eq 0) { return $result }
 
     $names = @()
     foreach ($one in $criteria) {
         if ($one -eq 'lastmodified') { $names += 'lastModified' } else { $names += $one }
     }
     $result.Criteria = @($criteria)
-    $result.Invalid = @($invalid)
     $result.Text = ($names -join ',')
     $result.IsDefault = $false
     return $result

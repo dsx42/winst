@@ -6,7 +6,7 @@ function Invoke-WinstBundleInstallCli {
         CLI `bundle install [<file>] [--skip-existing]`：按安装清单逐个安装，单个失败不中断。
     .DESCRIPTION
         缺省使用 lists\setup.list（不存在时报错并列出可选清单）；`--skip-existing` 时**已安装（任意版本）**
-        的条目直接跳过（重装后幂等补装）。每条复用 `Invoke-WinstInstallTarget`（未加 --yes 时仍逐个确认）。
+        的条目直接跳过（重装后幂等补装）。整批复用 `Invoke-WinstInstallBatch`（未加 --yes 时仍逐个确认）。
         退出码：0 成功 / 1 参数、目标或清单问题 / 2 网络失败 / 3 执行失败。
     #>
     param(
@@ -42,7 +42,8 @@ function Invoke-WinstBundleInstallCli {
     Write-Host ('  安装清单: {0}（{1} 项）' -f [string]$target.Path, @($loaded.Items).Count) -ForegroundColor Gray
     Show-WinstListContent -Context $Context -Items $loaded.Items -StateRead $loaded.Lookup.StateRead -Quiet
 
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $options = Get-WinstState -Name WinstOptions
+    $yes = $options -and $options.Yes
     $stats = Invoke-WinstBundleInstallRun -Context $Context -Items @($loaded.Items) -InstallYes:$yes `
         -SkipExisting:$SkipExisting -Presentation Cli
 

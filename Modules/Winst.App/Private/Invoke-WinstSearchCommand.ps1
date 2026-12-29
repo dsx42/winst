@@ -49,18 +49,7 @@ function Invoke-WinstSearchCommand {
         return 0
     }
 
-    $index = 0
-    $downloadTypeCount = 0
-    $hasGrouped = [bool](@($rows | Where-Object { [string]$_['Group'] }).Count)
-    $cacheIndex = (Read-WinstCacheIndex -PkgDir $Context.PkgDir).Index
-    $lastGroup = ''
-    foreach ($row in $rows) {
-        $index++
-        $lastGroup = Write-WinstGroupHeading -Group ([string]$row['Group']) -LastGroup $lastGroup -ShowUngrouped:$hasGrouped
-        $view = Get-WinstSearchRowView -Row $row -State $state -Context $Context -CacheIndex $cacheIndex
-        Write-WinstSearchRow -Item $view -Number $index
-        if ($view.Type -eq 'download') { $downloadTypeCount++ }
-    }
+    $downloadTypeCount = Write-WinstSearchRows -Rows $rows -Context $Context -State $state
     Write-Host ''
     $footer = ('  共 {0} 个软件。安装: winst install <id>' -f $rows.Count)
     if ($downloadTypeCount -gt 0) { $footer += ('    「仅下载」类型（{0} 个）: winst download <id> 下载 / 更新软件包' -f $downloadTypeCount) }

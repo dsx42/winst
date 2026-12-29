@@ -15,7 +15,7 @@ function Test-RemoteFileExists {
         [Parameter(Mandatory = $true)]
         [string]$Uri,
         [hashtable]$Context,
-        [string]$FinalUriMustContain = ''
+        [string]$FinalUriMustContain
     )
 
     $probe = Get-WinstRemoteFileProbe -Uri $Uri -Context $Context `

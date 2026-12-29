@@ -15,7 +15,7 @@ function Set-WinstDetectedVersionFromRaw {
         [string]$Raw,
         [string]$Kind,
         $Between,
-        [string]$Detail = '',
+        [string]$Detail,
         [ValidateSet('whenNoKind', 'always')][string]$Fallback = 'whenNoKind'
     )
 

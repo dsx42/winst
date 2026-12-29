@@ -1,5 +1,12 @@
 ﻿#Requires -Version 5.1
 
+function Write-WinstResolveIssue {
+    param($App, [string]$Reason, [string]$Color)
+
+    Write-Host ('    - {0}（{1}）: {2}' -f (Get-EntryString -Entry $App -Key 'name'), `
+        (Get-EntryString -Entry $App -Key 'id'), $Reason) -ForegroundColor $Color
+}
+
 function Show-ManifestResolution {
     <#
     .SYNOPSIS
@@ -56,22 +63,14 @@ function Show-ManifestResolution {
         Write-Host '  以下软件没能读取到可用版本:' -ForegroundColor Red
         foreach ($app in $Apps) {
             if (Get-EntryBool -Entry $app -Key 'ok') { continue }
-            Write-Host ('    - {0}（{1}）: {2}' -f `
-                (Get-EntryString -Entry $app -Key 'name'), `
-                (Get-EntryString -Entry $app -Key 'id'), `
-                (Get-EntryString -Entry $app -Key 'error')) -ForegroundColor Red
+            Write-WinstResolveIssue -App $app -Reason (Get-EntryString -Entry $app -Key 'error') -Color Red
         }
     }
-
     if ($retained -gt 0) {
         Write-Host '  以下软件本次没能读到当前版本，展示的是上次成功的结果:' -ForegroundColor Yellow
         foreach ($app in $Apps) {
             $reason = (Get-EntryString -Entry $app -Key 'lastResolveError').Trim()
-            if (-not $reason) { continue }
-            Write-Host ('    - {0}（{1}）: {2}' -f `
-                (Get-EntryString -Entry $app -Key 'name'), `
-                (Get-EntryString -Entry $app -Key 'id'), `
-                $reason) -ForegroundColor Yellow
+            if ($reason) { Write-WinstResolveIssue -App $app -Reason $reason -Color Yellow }
         }
     }
 

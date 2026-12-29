@@ -44,16 +44,15 @@ function Register-WinstSelfLedger {
         }
     }
 
-    $version = (Get-WinstProductVersion)
-    if ($Resolved) { $version = $SourceVersion }
-    $uninstall = ConvertTo-WinstUninstallSnapshot -Block $null
+    $version = if ($Resolved) { $SourceVersion } else { Get-WinstProductVersion }
+    $uninstall = ConvertTo-WinstUninstallSnapshot
     $manifestOrigin = ''
     if ($Plan) {
         $uninstall = Get-WinstUninstallSnapshotFromPlan -Plan $Plan
         $manifestOrigin = $SourceName
     }
 
-    # 类型按软件定义记；完整运行树（winst.ps1 + winst.cmd + Modules\）默认是 portable。
+    # 类型按软件定义记录，完整运行树默认为 portable。
     $type = 'portable'
     if ($Plan) {
         $planType = (Get-EntryString -Entry $Plan -Key 'type').Trim().ToLowerInvariant()

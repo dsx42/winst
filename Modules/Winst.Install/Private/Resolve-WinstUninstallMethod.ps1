@@ -12,27 +12,18 @@ function Resolve-WinstUninstallMethod {
     $notes = @()
     if ($IsSelf) {
         $method = 'portable-dir'
-    } elseif ($External) {
-        # 仅登记的条目：软件源里定义了卸载方式就按它卸载；两处都没有定义才退回
-        # 「只移除安装记录」——不删用户自己安装的程序文件
-        if ([string]$RecordSnapshot['method']) {
-            $method = [string]$RecordSnapshot['method']
-        } elseif ($HasManifest -and [string]$ManifestSnapshot['method']) {
-            $method = [string]$ManifestSnapshot['method']
-            $notes += '该软件不是 winst 安装的，按软件源里定义的卸载方式执行'
-        } else {
-            $method = 'record-only'
-        }
     } elseif ([string]$RecordSnapshot['method']) {
         $method = [string]$RecordSnapshot['method']
-        if ($HasManifest -and [string]$ManifestSnapshot['method'] -and ([string]$ManifestSnapshot['method'] -ne $method)) {
+        if (-not $External -and $HasManifest -and [string]$ManifestSnapshot['method'] -and ([string]$ManifestSnapshot['method'] -ne $method)) {
             $notes += ('软件源里的卸载方式（{0}）与安装时的记录（{1}）不同，已按安装时的记录执行' -f [string]$ManifestSnapshot['method'], $method)
         }
     } elseif ($HasManifest -and [string]$ManifestSnapshot['method']) {
         $method = [string]$ManifestSnapshot['method']
+        if ($External) { $notes += '该软件不是 winst 安装的，按软件源里定义的卸载方式执行' }
+    } elseif ($External) {
+        # 仅登记的外部软件没有卸载定义时保留程序文件。
+        $method = 'record-only'
     } else {
-        # 两处都没有卸载定义：
-        # 回退为「删除安装目录 + 移除安装记录」
         $method = 'portable-dir'
     }
 

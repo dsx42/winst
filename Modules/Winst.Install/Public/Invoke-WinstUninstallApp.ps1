@@ -33,7 +33,8 @@ function Invoke-WinstUninstallApp {
         Error = ''; Message = ''; Notes = @()
     }
 
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
 
     $stateRead = Read-WinstState -InstallRoot $Context.InstallRoot
     if ($stateRead.Error -and -not $stateRead.Reset) {

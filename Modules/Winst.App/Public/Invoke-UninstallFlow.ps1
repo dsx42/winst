@@ -32,13 +32,8 @@ function Invoke-UninstallFlow {
 
         # 搜索阶段只读台账 + 清单缓存（零网络）：已装软件可能几十个，先全部刷新会让输入名称后干等。
         # 软件源的刷新放在选中之后、只刷选中项（见下方）；每轮重读台账：刚卸载的软件不会再出现在列表里。
-        $overview = Get-WinstInstalledOverview -Context $Context
-        if (-not $overview.Ok) {
-            Write-Host ''
-            Write-Host ('  {0}' -f $overview.Error) -ForegroundColor Red
-            return
-        }
-        if ($overview.Warning) { Write-Host ('  提示: {0}' -f $overview.Warning) -ForegroundColor Yellow }
+        $overview = Get-WinstInstalledListOverview -Context $Context
+        if (-not $overview.Ok) { return }
 
         $items = $overview.Items
         if ($items.Count -eq 0) {

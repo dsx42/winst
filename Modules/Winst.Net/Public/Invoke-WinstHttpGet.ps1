@@ -9,7 +9,7 @@ function Invoke-WinstHttpGet {
         [Parameter(Mandatory = $true)]
         [string]$Uri,
         [hashtable]$Context,
-        [hashtable]$Headers = $null,
+        [hashtable]$Headers,
         [switch]$NoCache
     )
 

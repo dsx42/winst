@@ -10,7 +10,7 @@ function ConvertTo-WinstUninstallSnapshot {
     .OUTPUTS
         [ordered]@{ method; removeEnv = @(); removePaths = @(); commands = @(); uninstallArgs; nameRule; shortcutName }
     #>
-    param($Block, [string]$NameRuleFallback = '')
+    param($Block, [string]$NameRuleFallback)
 
     $method = ''
     $removeEnv = @()
@@ -47,14 +47,14 @@ function ConvertTo-WinstUninstallSnapshot {
         # 本函数两个方向都用：清单块里字段叫 name，已保存的快照里叫 nameRule。
         # 只读 name 会让「快照 → 快照」的归一化（ConvertTo-WinstInstalledEntry）永远取到空值，
         # 卸载时名称规则随之丢失并被写回磁盘。
-        $nameRuleRaw = Get-EntryValue -Entry $Block -Key 'nameRule' -Default $null
-        if ($null -eq $nameRuleRaw) { $nameRuleRaw = Get-EntryValue -Entry $Block -Key 'name' -Default $null }
+        $nameRuleRaw = Get-EntryValue -Entry $Block -Key 'nameRule'
+        if ($null -eq $nameRuleRaw) { $nameRuleRaw = Get-EntryValue -Entry $Block -Key 'name' }
         if ($null -ne $nameRuleRaw) {
             $nameRule = @($nameRuleRaw | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
         }
         $shortcutName = (Get-EntryString -Entry $Block -Key 'shortcutName').Trim()
     }
-    if (-not $nameRule -and $NameRuleFallback) { $nameRule = [string]$NameRuleFallback }
+    if (-not $nameRule -and $NameRuleFallback) { $nameRule = $NameRuleFallback }
 
     return [ordered]@{
         method        = $method

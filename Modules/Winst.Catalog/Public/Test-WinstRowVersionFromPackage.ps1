@@ -12,5 +12,5 @@ function Test-WinstRowVersionFromPackage {
     #>
     param($Row, $Chosen = (Get-WinstRowBestPlanEntry -Row $Row))
 
-    return [bool]($Chosen -and (Get-EntryBool -Entry $Chosen['Plan'] -Key 'versionFromPackage'))
+    return ($Chosen -and (Get-EntryBool -Entry $Chosen['Plan'] -Key 'versionFromPackage'))
 }

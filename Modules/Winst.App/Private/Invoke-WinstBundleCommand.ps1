@@ -49,6 +49,10 @@ function Invoke-WinstBundleCommand {
         'help'    { Show-BundleCliHelp; return 0 }
         'list'    { return (Invoke-WinstListShowCli -Context $Context -Path $file) }
         'edit'    {
+            if ((Get-WinstState -Name WinstOptions).NoPrompt) {
+                Write-Host '  bundle edit 需要交互输入，无法与 --no-prompt 一起使用。' -ForegroundColor Yellow
+                return 1
+            }
             # 编辑是交互流程（选清单 → 挑选软件 → 保存 / 放弃），走菜单同一实现
             $edited = Invoke-WinstListEditFlow -Context $Context -Path $file
             if ($edited.Ok -or $edited.Cancelled) { return 0 }

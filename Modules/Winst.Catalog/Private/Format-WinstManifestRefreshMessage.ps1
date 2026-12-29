@@ -11,7 +11,7 @@ function Format-WinstManifestRefreshMessage {
         [string]
     #>
     param([switch]$IsLocal, [switch]$ReusedFromCache, [string]$Version, [int]$EntryCount,
-        [int]$Succeeded, [int]$Failed, [int]$ResolvedCount, [switch]$OnDemand, [int]$Retained = 0)
+        [int]$Succeeded, [int]$Failed, [int]$ResolvedCount, [switch]$OnDemand, [int]$Retained)
 
     $prefix = '刷新成功'
     if ($ReusedFromCache) { $prefix = '清单已是最新' }

@@ -56,7 +56,7 @@ function Get-HashFromChecksumFile {
     # 需要按文件名匹配：<摘要> <文件名>；纯摘要文件（sha512 这类）：整行就是一段摘要
     $pattern = '^\s*(?<h>[0-9a-fA-F]{' + $length + '})\s+(\*?(?<f>.+?))\s*$'
 
-    foreach ($line in ([string]$Text -split "`r?`n")) {
+    foreach ($line in ($Text -split "`r?`n")) {
         if ($needsFileName) {
             $m = [regex]::Match($line, $pattern)
             if (-not $m.Success) { continue }

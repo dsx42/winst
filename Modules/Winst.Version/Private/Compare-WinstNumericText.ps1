@@ -7,8 +7,8 @@ function Compare-WinstNumericText {
     #>
     param([string]$A, [string]$B)
 
-    $left = ([string]$A).TrimStart('0')
-    $right = ([string]$B).TrimStart('0')
+    $left = $A.TrimStart('0')
+    $right = $B.TrimStart('0')
     if (-not $left) { $left = '0' }
     if (-not $right) { $right = '0' }
     if ($left.Length -lt $right.Length) { return -1 }

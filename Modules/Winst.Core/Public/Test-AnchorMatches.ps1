@@ -8,7 +8,7 @@ function Test-AnchorMatches {
         class / id / text 为子串匹配（不区分大小写）；href 为通配匹配，
         多个条件同时给出时需全部满足。
     #>
-    param($Anchor, $Spec, $HrefRule = $null)
+    param($Anchor, $Spec, $HrefRule)
 
     if ($null -eq $Spec) { return $true }
 

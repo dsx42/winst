@@ -3,11 +3,11 @@
 function Show-WinstBundlePlan {
     <#
     .SYNOPSIS
-        ⑥ 制作计划确认：列出将复制的软件与文件数，确认后返回待复制项。
+        列出将复制的软件与文件数，返回待复制项。
     .OUTPUTS
         确认后返回可复制的软件包。
     #>
-    param([string]$TargetDir, $Plan, [switch]$DryRun, [bool]$Yes, [switch]$NonInteractive)
+    param([string]$TargetDir, $Plan, [switch]$DryRun)
 
     $copyItems = @($Plan | Where-Object { $_['CacheHas'] })
     if ($copyItems.Count -eq 0) {
@@ -26,13 +26,6 @@ function Show-WinstBundlePlan {
     Write-Host '  同时复制脚本本体和软件源清单数据，生成按收包顺序排列的安装清单和 winst.cmd。' -ForegroundColor Gray
     Write-Host '  同版本按文件摘要比较，相同文件跳过；版本不同或有过时文件时替换旧目录。' -ForegroundColor DarkGray
     if ($DryRun) { Write-Host '  当前为预览模式（--dry-run）：只展示计划，不复制任何文件。' -ForegroundColor DarkYellow }
-
-    if (-not $Yes -and -not $DryRun -and -not $NonInteractive -and -not (Test-WinstInputRedirected)) {
-        if (-not (Read-WinstConfirm -Prompt '  确认制作？(y/N)' -Default 'n')) {
-            Write-Host '  已取消。' -ForegroundColor DarkGray
-            return
-        }
-    }
 
     return $copyItems
 }

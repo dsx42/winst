@@ -7,6 +7,5 @@ function ConvertTo-WildcardLiteral {
     #>
     param([string]$Text)
 
-    $literal = [string]$Text
-    return $literal.Replace('\', '\\').Replace('*', '\*').Replace('?', '\?')
+    return $Text.Replace('\', '\\').Replace('*', '\*').Replace('?', '\?')
 }

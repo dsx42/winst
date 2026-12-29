@@ -12,6 +12,7 @@ function New-WinstCliOptions {
         Offline     = $false
         DryRun      = $false
         Yes         = $false
+        NoPrompt    = $false
         Verbose     = $false
     }
 }

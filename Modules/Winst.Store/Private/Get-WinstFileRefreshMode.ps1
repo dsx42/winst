@@ -14,8 +14,7 @@ function Get-WinstFileRefreshMode {
     param($FileDecl)
 
     $result = @{ Mode = 'auto'; MaxAgeHours = 168; Raw = ''; Invalid = $false }
-    $raw = ''
-    if ($null -ne $FileDecl) { $raw = (Get-EntryString -Entry $FileDecl -Key 'refresh').Trim() }
+    $raw = (Get-EntryString -Entry $FileDecl -Key 'refresh').Trim()
     if ($raw) {
         $result.Raw = $raw
         $normalized = $raw.ToLowerInvariant().Replace('-', '').Replace('_', '').Replace(' ', '')
@@ -29,7 +28,7 @@ function Get-WinstFileRefreshMode {
         }
     }
 
-    $maxAge = Get-EntryValue -Entry $FileDecl -Key 'maxAgeHours' -Default $null
+    $maxAge = Get-EntryValue -Entry $FileDecl -Key 'maxAgeHours'
     if ($null -ne $maxAge) {
         $hours = 0
         if ([int]::TryParse([string]$maxAge, [ref]$hours) -and $hours -gt 0) { $result.MaxAgeHours = $hours }

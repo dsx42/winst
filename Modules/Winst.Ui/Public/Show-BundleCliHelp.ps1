@@ -14,6 +14,6 @@ function Show-BundleCliHelp {
     Write-Host '    pack <安装清单> <目标目录> [--skip-missing]' -ForegroundColor Gray
     Write-Host '                                           收集安装包 + 脚本 + 清单，生成 U 盘离线套件' -ForegroundColor Gray
     Write-Host ''
-    Write-Host '  通用参数: --offline / --dry-run / --yes / --verbose' -ForegroundColor DarkGray
+    Write-Host '  通用参数: --offline / --dry-run / --yes / --no-prompt / --verbose' -ForegroundColor DarkGray
     Write-Host '  说明: 新建安装清单用 `winst bundle edit`，直接从软件源挑选。' -ForegroundColor DarkGray
 }

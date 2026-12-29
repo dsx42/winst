@@ -1,5 +1,15 @@
 ﻿#Requires -Version 5.1
 
+function Get-WinstHeadlessBrowserArguments {
+    '--headless=new'
+    '--disable-gpu'
+    '--no-first-run'
+    '--no-default-browser-check'
+    '--disable-extensions'
+    '--disable-features=UserAgentClientHint'
+    '--disable-blink-features=AutomationControlled'
+}
+
 function New-WinstDevToolsSession {
     <#
     .SYNOPSIS
@@ -60,7 +70,8 @@ function New-WinstDevToolsSession {
 
     # 用户代理与代理地址最终拼进浏览器命令行：含双引号就能提前闭合引号、追加任意开关
     # （代理地址来自 config.json / --proxy），拼接前显式拒绝
-    $userAgent = (Get-WinstBrowserHeaders)['User-Agent']
+    $userAgent = Get-WinstBrowserUserAgent -BrowserExe $exe
+    $result.UserAgent = $userAgent
     foreach ($one in @($userAgent, $ProxyUrl)) {
         if ($one -and -not (Test-WinstArgumentSafe -Value ([string]$one))) {
             $result.Error = '浏览器参数含有无法安全传给命令行的字符（双引号 / 控制字符）：请检查代理地址设置'
@@ -73,20 +84,14 @@ function New-WinstDevToolsSession {
     try { $null = New-Item -ItemType Directory -Path $profileDir -Force -ErrorAction Stop } catch { }
 
     $argList = @(
-        '--headless=new'
-        '--disable-gpu'
-        '--no-first-run'
-        '--no-default-browser-check'
-        '--disable-extensions'
-        '--disable-features=UserAgentClientHint'
-        '--disable-blink-features=AutomationControlled'
+        Get-WinstHeadlessBrowserArguments
         '--window-size=1440,900'
         ('--user-agent=' + (Format-WinstCommandArgument -Value $userAgent))
         ('--user-data-dir=' + (Format-WinstCommandArgument -Value $profileDir))
         '--remote-debugging-port=0'
         'about:blank'
     )
-    if ($ProxyUrl) { $argList += ('--proxy-server=' + (Format-WinstCommandArgument -Value ([string]$ProxyUrl))) }
+    if ($ProxyUrl) { $argList += ('--proxy-server=' + (Format-WinstCommandArgument -Value $ProxyUrl)) }
 
     try {
         $psi = New-Object System.Diagnostics.ProcessStartInfo

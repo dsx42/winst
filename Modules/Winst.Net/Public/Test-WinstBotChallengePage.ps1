@@ -36,7 +36,5 @@ function Test-WinstBotChallengePage {
 
     # 挑战页的 <title> 固定是「Just a moment...」。
     $title = [regex]::Match($probe, '(?is)<title[^>]*>(.*?)</title>')
-    if ($title.Success -and $title.Groups[1].Value.Trim() -match '^(?i)just a moment') { return $true }
-
-    return $false
+    return $title.Success -and $title.Groups[1].Value.Trim() -match '^just a moment'
 }

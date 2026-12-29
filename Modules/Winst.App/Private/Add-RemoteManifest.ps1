@@ -30,7 +30,8 @@ function Add-RemoteManifest {
         $result.Message = ('软件源 {0} 已存在' -f $sourceName)
         return $result
     }
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.Offline) {
         $result.Message = '离线模式（--offline）下不能添加软件源，请联网后重试'
         return $result
     }
@@ -44,7 +45,7 @@ function Add-RemoteManifest {
         return $result
     }
 
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun) {
+    if ($options -and $options.DryRun) {
         $result.Success = $true
         $result.Message = ('（预览）将添加软件源 {0}；清单可用（版本 {1}），共 {2} 个软件，可用 {3} / 有误 {4}（未保存）' -f `
             $sourceName, (Format-ManifestVersion -Version $check.Version), $check.Total, $check.Resolved, $check.ResolveFailed)

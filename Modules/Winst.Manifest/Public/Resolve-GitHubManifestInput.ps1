@@ -53,7 +53,7 @@ function Resolve-GitHubManifestInput {
         $hostName = $uri.Host.ToLowerInvariant()
         $segments = @($uri.AbsolutePath.Trim('/') -split '/' | Where-Object { $_ -ne '' })
 
-        if ($hostName -eq 'github.com' -or $hostName -eq 'www.github.com') {
+        if ($hostName -in @('github.com', 'www.github.com')) {
             if ($segments.Count -lt 2) {
                 $result.Error = '地址里没有仓库信息：应形如 https://github.com/用户名/仓库'
                 return $result
@@ -63,7 +63,7 @@ function Resolve-GitHubManifestInput {
             $path = 'manifest.json'
             if ($segments.Count -ge 3) {
                 $kind = $segments[2].ToLowerInvariant()
-                if ($kind -ne 'tree' -and $kind -ne 'blob') {
+                if ($kind -notin @('tree', 'blob')) {
                     $result.Error = '不支持的仓库地址写法：只支持仓库主页、/tree/<分支>、/blob/<分支>/<文件>'
                     return $result
                 }

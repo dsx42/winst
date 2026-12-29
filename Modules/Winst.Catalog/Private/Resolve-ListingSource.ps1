@@ -12,11 +12,11 @@ function Resolve-ListingSource {
     param([hashtable]$Context, $Entry)
 
     $result = New-SourceResolveResult -Kind 'listing'
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     # indexUrl 支持固定地址或末段目录通配符，也可写多条，
     # 各页收集到的候选版本合并后统一过滤 / 排序 / 逐个探测
     $indexUrls = @()
-    foreach ($item in @(Get-EntryValue -Entry $source -Key 'indexUrl' -Default $null)) {
+    foreach ($item in @(Get-EntryValue -Entry $source -Key 'indexUrl')) {
         if ($null -eq $item) { continue }
         $text = ([string]$item).Trim()
         if ($text) { $indexUrls += $text }

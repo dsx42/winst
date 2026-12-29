@@ -36,10 +36,10 @@ function Get-WinstVersionFromCli {
 
     $exePath = $mainPath
     $fullArgs = $argsText
-    if ($mainPath -match '(?i)\.ps1$') {
+    if ($mainPath -match '\.ps1$') {
         $exePath = 'powershell.exe'
         $fullArgs = ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} {1}' -f (Format-WinstCommandArgument -Value $mainPath), $argsText)
-    } elseif ($mainPath -match '(?i)\.jar$') {
+    } elseif ($mainPath -match '\.jar$') {
         # jar 本身不是可执行文件，要由 java 启动（如 PlantUML：java -jar plantuml.jar --version）
         $javaExe = Get-WinstJavaExecutable -Context $Context
         if (-not $javaExe) {

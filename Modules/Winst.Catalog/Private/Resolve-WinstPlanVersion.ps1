@@ -21,8 +21,8 @@ function Resolve-WinstPlanVersion {
 
     # 来源原始读数在此归一；索引已有版本不再改写。下载声明已使用来源原始版本展开，
     # 随后的安装计划字段使用归一后的版本；本机检测由 detect.versionRewrite 独立处理。
-    $sourceNode = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
-    $rewrite = New-WinstVersionRewriteRules -Spec (Get-EntryValue -Entry $sourceNode -Key 'versionRewrite' -Default $null)
+    $sourceNode = Get-EntryValue -Entry $Entry -Key 'source'
+    $rewrite = New-WinstVersionRewriteRules -Spec (Get-EntryValue -Entry $sourceNode -Key 'versionRewrite')
     if (-not $rewrite.Ok) {
         $Plan['error'] = ('source.versionRewrite 有误: {0}' -f $rewrite.Error)
         $Plan['notes'] = $notes

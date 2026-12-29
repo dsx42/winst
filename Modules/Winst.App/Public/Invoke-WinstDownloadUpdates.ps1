@@ -18,7 +18,7 @@ function Invoke-WinstDownloadUpdates {
         $Items,
         [switch]$Download,
         [switch]$Retry,
-        # 已下载包列表的批量更新静默取包，详情页主动下载或重试可交互。
+        # 批量更新精简常规日志，手动取址保留进度。
         [switch]$Batch
     )
 
@@ -64,12 +64,13 @@ function Invoke-WinstDownloadUpdates {
         else { $confirmPrompt = '  确认下载全部更新包？(y/N)' }
     }
     $options = Get-WinstState -Name WinstOptions
-    $yes = [bool]($options -and $options.Yes)
+    $yes = $options -and $options.Yes
     if (-not $yes -and -not (Read-WinstConfirm -Prompt $confirmPrompt -Default 'n')) {
         Write-Host '  已取消。' -ForegroundColor DarkGray
         return
     }
 
+    $pending = @()
     $downloaded = 0
     $failed = 0
     $skipped = 0
@@ -111,20 +112,27 @@ function Invoke-WinstDownloadUpdates {
                 $targetVersionText = '最新版'
             }
             Write-Host ('  —— {0} 更新{1}到 {2}（来自 {3}）——' -f $name, $packageNoun, $targetVersionText, [string]$chosen['Source']) -ForegroundColor Cyan
-            $one = Invoke-WinstAppInstall -Context $Context -Plan $chosen['Plan'] -SourceName ([string]$chosen['Source']) -DownloadOnly -RequireCurrent:$Retry -Quiet:$Batch
-            if ($one.Ok) {
-                $downloaded++
-                if ($one.Message) { Write-Host ('  {0}' -f $one.Message) -ForegroundColor Green }
-            } else {
-                $failed++
-                $reason = [string]$one.Error
-                if (-not $reason) { $reason = [string]$one.Message }
-                Write-Host ('  失败: {0}' -f $reason) -ForegroundColor Red
-            }
+            $pending += New-WinstDownloadTarget -Entry $chosen -RequireCurrent:$Retry -Quiet:$Batch
         } catch [System.Management.Automation.PipelineStoppedException] { throw
         } catch {
             $failed++
             Write-Host ('  {0}: 下载失败 —— {1}' -f $name, $_.Exception.Message) -ForegroundColor Red
+        }
+    }
+
+    Invoke-WinstInstallBatch -Context $Context -Targets $pending
+    foreach ($target in $pending) {
+        $one = $target.Result
+        if ($one.Cancelled) {
+            $skipped++
+        } elseif ($one.Ok) {
+            $downloaded++
+            if ($one.Message) { Write-Host ('  {0}' -f $one.Message) -ForegroundColor Green }
+        } else {
+            $failed++
+            $reason = [string]$one.Error
+            if (-not $reason) { $reason = [string]$one.Message }
+            Write-Host ('  {0} 下载失败: {1}' -f $target.Parameters.Plan.id, $reason) -ForegroundColor Red
         }
     }
 

@@ -18,7 +18,7 @@ function Get-WinstRowViewFacts {
     $bestVersion = ''
     $bestSource = ''
     $best = $null
-    $inCatalog = [bool]($null -ne $Row)
+    $inCatalog = ($null -ne $Row)
     if ($Row) {
         $rowName = Get-EntryString -Entry $Row -Key 'Name'
         if ($rowName) { $displayName = $rowName }

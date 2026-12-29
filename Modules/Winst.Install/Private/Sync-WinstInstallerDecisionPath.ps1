@@ -14,8 +14,8 @@ function Sync-WinstInstallerDecisionPath {
     )
 
     $ledgerDir = Get-EntryString -Entry $Ledger -Key 'installDir'
-    $clearPlaceholder = [bool](-not $ProbedDir -and $ledgerDir -ieq (Join-WinstPath $Context.InstallRoot $Id) -and
-        -not (Get-WinstInstallerExpectedDir -Plan $Plan -InstallArgs '' -InstallDir $ledgerDir))
+    $clearPlaceholder = (-not $ProbedDir -and $ledgerDir -ieq (Join-WinstPath $Context.InstallRoot $Id) -and
+        -not (Get-WinstInstallerExpectedDir -Plan $Plan -InstallDir $ledgerDir))
     if ($ProbedDir -and $ledgerDir -ine $ProbedDir) {
         $null = Update-WinstInstalledAppFields -InstallRoot $Context.InstallRoot `
             -Id $Id -Entry $Ledger -Fields @{ installDir = $ProbedDir }

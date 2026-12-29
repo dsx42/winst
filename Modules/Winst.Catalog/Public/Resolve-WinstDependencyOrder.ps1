@@ -6,7 +6,7 @@ function Resolve-WinstDependencyOrder {
         解析一个软件的传递依赖，返回「依赖在前」的安装顺序（含层级与缺失项）。
     .DESCRIPTION
         从 id 出发按依赖关系后序遍历：先依赖、后本体；同一依赖只出现一次（首次出现的层级为准）。
-        依赖 id 在软件源里不存在时记入 Missing——调用方提示后跳过该依赖、继续本体安装，不静默忽略。
+        依赖 id 在软件源里不存在时记入 Missing——由调用方按安装状态处理。
     .OUTPUTS
         @{ Ok; Order = @( @{ Id; Level; Via } ); Missing = @( @{ Id; Level; Via } ); Error }
     #>

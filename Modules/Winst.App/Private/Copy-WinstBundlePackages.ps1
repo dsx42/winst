@@ -77,7 +77,7 @@ function Copy-WinstBundlePackages {
             $oldVersion = Get-EntryString -Entry $targetEntry -Key 'version'
             $sameVersion = $oldVersion -and $sourceVersion -and $oldVersion -ceq $sourceVersion
             $obsolete = @(Get-EntryArray -Entry $targetEntry -Key 'files' | Where-Object { $sourceFiles -notcontains $_ })
-            $replacing = [bool]($target -and (-not $sameVersion -or $obsolete.Count))
+            $replacing = ($target -and (-not $sameVersion -or $obsolete.Count))
 
             $hashes = New-WinstOrdinalDictionary -IgnoreCase
             $manifestHashes = New-WinstOrdinalDictionary -IgnoreCase

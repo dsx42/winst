@@ -29,18 +29,21 @@ function Copy-WinstBundleSupportFiles {
     }
 
     $scriptDir = [string](Get-WinstState -Name WinstScriptDir)
-    $mainScript = Join-WinstPath $scriptDir 'winst.ps1'
     $modulesDir = Join-WinstPath $scriptDir 'Modules'
-    $licensePath = Join-WinstPath $scriptDir 'LICENSE'
-    if (-not $scriptDir -or -not (Test-Path -LiteralPath $mainScript -PathType Leaf) -or
-        -not (Test-Path -LiteralPath $modulesDir -PathType Container) -or
-        -not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
-        return @{ Ok = $false; Error = '当前 winst 的脚本、Modules 或 LICENSE 不完整，无法制作套件。' }
+    if (-not $scriptDir -or -not (Test-Path -LiteralPath $modulesDir -PathType Container)) {
+        return @{ Ok = $false; Error = '当前 winst 缺少 Modules 目录，无法制作套件。' }
     }
-    if (-not $DryRun) {
-        try {
-            Copy-WinstBundleItem -Source $mainScript -Destination (Join-WinstPath $TargetDir 'winst.ps1')
-            Copy-WinstBundleItem -Source $licensePath -Destination (Join-WinstPath $TargetDir 'LICENSE')
+    try {
+        $runtimeFiles = @(Get-WinstRuntimeFileNames)
+        foreach ($name in $runtimeFiles) {
+            if (-not (Test-Path -LiteralPath (Join-WinstPath $scriptDir $name) -PathType Leaf)) {
+                throw ('当前 winst 缺少 {0}，无法制作套件。' -f $name)
+            }
+        }
+        if (-not $DryRun) {
+            foreach ($name in $runtimeFiles) {
+                Copy-WinstBundleItem -Source (Join-WinstPath $scriptDir $name) -Destination (Join-WinstPath $TargetDir $name)
+            }
             $targetModules = Join-WinstPath $TargetDir 'Modules'
             Assert-WinstSafeWritePath -Path $targetModules -Directory
             # 先确认目标不包含当前运行的模块，避免自复制时删除来源。
@@ -63,12 +66,12 @@ function Copy-WinstBundleSupportFiles {
             if (Test-Path -LiteralPath $scriptManifestDir -PathType Container) {
                 Copy-WinstBundleItem -Source $scriptManifestDir -Destination (Join-WinstPath $TargetDir 'manifests')
             }
-        } catch {
-            $errorText = '复制脚本 / 模块 / 本地清单失败: {0}' -f $_.Exception.Message
-            return @{ Ok = $false; Error = $errorText }
+        } else {
+            Write-Host ('  将复制脚本、模块与本地清单: {0}  ->  {1}' -f $scriptDir, $TargetDir) -ForegroundColor Gray
         }
-    } else {
-        Write-Host ('  将复制脚本、模块与本地清单: {0}  ->  {1}' -f $scriptDir, $TargetDir) -ForegroundColor Gray
+    } catch {
+        $errorText = '复制脚本 / 模块 / 本地清单失败: {0}' -f $_.Exception.Message
+        return @{ Ok = $false; Error = $errorText }
     }
 
     try {

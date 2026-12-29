@@ -8,7 +8,7 @@ function Write-WinstPlanDetectStage {
     param($Plan, [hashtable]$View, [string]$MainProgram)
 
     $installDir = $View.InstallDir
-    $detect = Get-EntryValue -Entry $Plan -Key 'detect' -Default $null
+    $detect = Get-EntryValue -Entry $Plan -Key 'detect'
     $detectLines = @()
     switch (Get-EntryString -Entry $detect -Key 'method') {
         'registry' {
@@ -38,9 +38,9 @@ function Write-WinstPlanDetectStage {
             $argsText = Get-EntryString -Entry $detect -Key 'versionArgs'
             if (-not $argsText) { $argsText = '-v' }
             $programArgument = Format-WinstCommandArgument -Value $programText
-            if ($programText -match '(?i)\.ps1$') {
+            if ($programText -match '\.ps1$') {
                 $detectLines += ('运行这个命令读取版本号: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} {1}' -f $programArgument, $argsText)
-            } elseif ($programText -match '(?i)\.jar$') {
+            } elseif ($programText -match '\.jar$') {
                 $detectLines += ('运行这个命令读取版本号: java -jar {0} {1}' -f $programArgument, $argsText)
             } else {
                 $detectLines += ('运行这个命令读取版本号: {0} {1}' -f $programArgument, $argsText)

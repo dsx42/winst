@@ -17,10 +17,11 @@ function Get-WinstInstallFinalVersion {
 
     $finalVersion = $Version
     $detectResult = Get-WinstDetectedVersion -Context $Context -Plan $Plan -InstallDir $InstallDir
+    $options = Get-WinstState -Name WinstOptions
     if ($detectResult.Ok -and $detectResult.Version) {
         $finalVersion = [string]$detectResult.Version
         # 检测命令的输出只用来取版本号，绝不往 winst 界面上打；这里只在 --verbose 下给一行结论 + 取值途径
-        if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+        if ($options -and $options.Verbose) {
             $verboseLine = ('  [verbose] 版本检测命中: {0}' -f $finalVersion)
             if ($detectResult.Detail) { $verboseLine += ('（{0}）' -f [string]$detectResult.Detail) }
             Write-Host $verboseLine -ForegroundColor DarkGray
@@ -37,7 +38,7 @@ function Get-WinstInstallFinalVersion {
         $ledgerVersion = Get-EntryString -Entry $Ledger -Key 'version'
         if ($ledgerVersion -and $ledgerVersion -ine 'unknown') { $finalVersion = $ledgerVersion }
     }
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+    if ($options -and $options.Verbose) {
         if ($finalVersion -and $finalVersion -eq $Version) {
             Write-Host ('  [verbose] 版本检测未命中，记录本次安装的目标版本 {0}' -f $Version) -ForegroundColor DarkGray
         } elseif ($finalVersion) {

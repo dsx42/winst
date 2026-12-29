@@ -20,7 +20,8 @@ function Invoke-WinstUpdateCommand {
     $filesOnly = $false
     $forceSystemItems = $false
     $sourceName = ''
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $options = Get-WinstState -Name WinstOptions
+    $yes = $options -and $options.Yes
 
     $usage = '  用法: winst update [--check] [--download-only] [--force] [--files-only|--system-items] [--source <名称>] [<id>...|--all]'
 

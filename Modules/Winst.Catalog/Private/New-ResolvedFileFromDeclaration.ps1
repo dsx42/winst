@@ -14,12 +14,12 @@ function New-ResolvedFileFromDeclaration {
     param(
         $Item,
         [Parameter(Mandatory = $true)][string]$Url,
-        [string]$Version = '',
-        [string]$Name = '',
-        [string]$Dest = '',
-        $Size = $null,
-        [string]$HashOverride = '',
-        [string]$HashFileOverride = '',
+        [string]$Version,
+        [string]$Name,
+        [string]$Dest,
+        $Size,
+        [string]$HashOverride,
+        [string]$HashFileOverride,
         [string]$SourceVersion
     )
 
@@ -64,7 +64,7 @@ function New-ResolvedFileFromDeclaration {
     $stripTopDir = $null
     if ($extract) {
         $stripTopDir = ConvertTo-WinstStripTopDirValue `
-            -Value (Get-EntryValue -Entry $Item -Key 'stripTopDir' -Default $null) -Default $false
+            -Value (Get-EntryValue -Entry $Item -Key 'stripTopDir') -Default $false
     }
 
     $file = New-ResolvedFileItem -Url $Url -Name $Name -Dest $Dest `
@@ -87,7 +87,7 @@ function New-ResolvedFileFromDeclaration {
     # 不在这里透传的话 files[].refresh / maxAgeHours 永远不会生效（一律退化为 auto + 168 小时）
     $refresh = (Get-EntryString -Entry $Item -Key 'refresh').Trim()
     if ($refresh) { $file['refresh'] = $refresh }
-    $maxAgeHours = Get-EntryValue -Entry $Item -Key 'maxAgeHours' -Default $null
+    $maxAgeHours = Get-EntryValue -Entry $Item -Key 'maxAgeHours'
     if ($null -ne $maxAgeHours) { $file['maxAgeHours'] = $maxAgeHours }
     $hashHeader = (Get-EntryString -Entry $Item -Key 'hashHeader').Trim()
     if ($hashHeader) {

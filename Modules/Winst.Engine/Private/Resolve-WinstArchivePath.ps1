@@ -32,16 +32,15 @@ function Resolve-WinstArchivePath {
     )
 
     $result = @{ Ok = $false; Path = ''; ArchivePath = ''; Remainder = ''; Error = '' }
-    $pattern = ([string]$Child).Trim()
+    $pattern = $Child.Trim()
     $missing = ('压缩包缺少所需路径：' + $pattern)
 
     if ($pattern -notmatch '[*?]') {
         $safe = Resolve-WinstSafeChildPath -Root $Root -Child $pattern -Label $Label
-        if (-not $safe.Ok) { $result.Error = [string]$safe.Error; return $result }
     } else {
         $safe = Resolve-WinstSafeChildPattern -Root $Root -Child $pattern -Label $Label
-        if (-not $safe.Ok) { $result.Error = [string]$safe.Error; return $result }
     }
+    if (-not $safe.Ok) { $result.Error = [string]$safe.Error; return $result }
 
     $segments = @()
     foreach ($segment in @($pattern -split '[\\/]')) {

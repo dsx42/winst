@@ -7,7 +7,7 @@ function Get-WinstVersionTokens {
     #>
     param([string]$Value)
 
-    $found = Select-String -InputObject ([string]$Value) -Pattern '\p{Nd}+|\p{L}+' -AllMatches -CaseSensitive
+    $found = Select-String -InputObject $Value -Pattern '\p{Nd}+|\p{L}+' -AllMatches -CaseSensitive
     if (-not $found) { return }
 
     $parts = $found.Matches

@@ -25,7 +25,7 @@ function Resolve-WinstArchiveLayout {
     $selected = New-Object 'System.Collections.Generic.List[string]'
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($one in $ExtractFiles) {
-        $safe = Resolve-WinstArchivePath -Root $TempRoot -Child $one -Label '软件源里的解压路径'
+        $safe = Resolve-WinstArchivePath -Root $TempRoot -Child $one
         if (-not $safe.Ok) { throw $safe.Error }
         if (-not $seen.Add($safe.Path)) { continue }
         $selected.Add($safe.Path)

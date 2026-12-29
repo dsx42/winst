@@ -12,7 +12,7 @@ function Test-WinstResolvedAtStale {
 
     if (-not $ResolvedAt) { return $true }
     $stamp = [datetime]::MinValue
-    if (-not [datetime]::TryParse([string]$ResolvedAt, [ref]$stamp)) { return $true }
+    if (-not [datetime]::TryParse($ResolvedAt, [ref]$stamp)) { return $true }
     if ($TtlHours -le 0) { return $true }
     $age = ($Now.ToUniversalTime() - $stamp.ToUniversalTime()).TotalHours
     return ($age -lt 0 -or $age -ge $TtlHours)

@@ -38,7 +38,8 @@ function Invoke-InstallFlow {
         # 全部刷新会让输入关键字后又要干等；只有用户选中要安装的那几个才刷新。
         $lookup = Search-WinstRowsWithRefresh -Context $Context -Keyword $keyword -SkipVersionRefresh
         $searched = $lookup.Searched
-        if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline) {
+        $options = Get-WinstState -Name WinstOptions
+        if ($options -and $options.Offline) {
             Write-Host '  当前为离线模式，直接使用已有软件清单。' -ForegroundColor DarkGray
         }
         Write-WinstRefreshErrors -Errors $lookup.Errors
@@ -103,20 +104,24 @@ function Invoke-InstallFlow {
         $failureNotes = @()
         $skipNotes = @()
 
+        $targets = @()
         foreach ($row in $selectedRows) {
             Write-Host ''
             Write-Host ('  —— {0}（{1}）——' -f [string]$row['Name'], [string]$row['Id']) -ForegroundColor Cyan
 
-            $one = Invoke-WinstInstallTarget -Context $Context -Row $row
+            $targets += New-WinstInstallTarget -Context $Context -Row $row
+        }
+        Invoke-WinstInstallBatch -Context $Context -Targets $targets
+        foreach ($target in $targets) {
+            $row = $target.Row
+            $one = $target.Result
             if ($one.Cancelled) { $cancelCount++; continue }
             if (-not $one.Ok) {
                 $failCount++
-                # 原因已由 Invoke-WinstInstallTarget 就地打印时不再重复；没打印的一定要补上，
+                # 原因已由批次处理流程 就地打印时不再重复；没打印的一定要补上，
                 # 否则汇总里只剩「失败 1」而没有线索
                 if (-not [bool]$one.FailureShown) {
-                    $reason = [string]$one.Error
-                    if (-not $reason) { $reason = [string]$one.Message }
-                    if (-not $reason) { $reason = '未知原因' }
+                    $reason = Get-WinstInstallFailureReason -Result $one
                     $failureNotes += ('{0}（{1}）: {2}' -f [string]$row['Name'], [string]$row['Id'], $reason)
                 }
                 continue
@@ -132,7 +137,6 @@ function Invoke-InstallFlow {
 
         Write-Host ''
         $summaryParts = @()
-        $options = Get-WinstState -Name WinstOptions
         if ($options -and $options.DryRun) {
             $summaryParts += ('预览通过 {0}' -f ($okCount + $downloadOkCount))
         } else {
@@ -140,12 +144,6 @@ function Invoke-InstallFlow {
             if ($downloadOkCount -gt 0) { $summaryParts += ('已下载软件包 {0}' -f $downloadOkCount) }
         }
         $summaryParts += @(('跳过 {0}' -f $skipCount), ('取消 {0}' -f $cancelCount), ('失败 {0}' -f $failCount))
-        Write-Host ('  汇总: {0}' -f ($summaryParts -join ' / ')) -ForegroundColor $(if ($failCount -gt 0) { 'Yellow' } else { 'Gray' })
-        foreach ($note in @($failureNotes)) {
-            Write-Host ('    失败原因: {0}' -f $note) -ForegroundColor Red
-        }
-        foreach ($note in @($skipNotes)) {
-            Write-Host ('    跳过原因: {0}' -f $note) -ForegroundColor DarkYellow
-        }
+        Write-WinstInstallSummary -Parts $summaryParts -Failed $failCount -FailureNotes $failureNotes -SkipNotes $skipNotes
     }
 }

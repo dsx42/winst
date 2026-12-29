@@ -8,7 +8,7 @@ function Resolve-XmlSource {
     param([hashtable]$Context, $Entry)
 
     $result = New-SourceResolveResult -Kind 'xml'
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     $versionPaths = @(foreach ($key in @(Get-EntryArray -Entry $source -Key 'versionKey')) {
         ConvertTo-WinstXmlXPath -Key $key
     })
@@ -52,7 +52,7 @@ function Resolve-XmlSource {
         if ($fileItemsKey) { $null = ConvertTo-WinstXmlXPath -Key $fileItemsKey }
         $locator = Get-SourceFileLocator -Item $item -Kind 'xml'
         if ($locator.Error) { throw $locator.Error }
-        $fromXml = [bool]($locator.UrlKey -or $locator.UrlXPath)
+        $fromXml = ($locator.UrlKey -or $locator.UrlXPath)
         if ($i -eq 0 -and -not $fromXml) { throw 'XML 主包必须填写 files[0].urlKey 或 urlXPath' }
         if (-not $fromXml -and -not $locator.Url) { throw 'XML 文件必须填写 urlKey、urlXPath 或 url' }
         if ($fromXml -and (Get-EntryString -Entry $item -Key 'versionListUrl').Trim()) {
@@ -99,7 +99,7 @@ function Resolve-XmlSource {
     for ($i = 0; $i -lt $declared.Count; $i++) {
         $item = $declared[$i]
         $fileSpec = $fileSpecs[$i]
-        $fileMatch = Get-EntryValue -Entry $item -Key 'match' -Default $null
+        $fileMatch = Get-EntryValue -Entry $item -Key 'match'
         $fileRecord = $record
         if ($fileSpec.ItemsKey -or $null -ne $fileMatch) {
             $fileRecord = Select-WinstXmlItem -Node $record -Key $fileSpec.ItemsKey -Match $fileMatch -Label ('文件记录 ' + ($i + 1))

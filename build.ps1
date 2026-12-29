@@ -57,27 +57,10 @@ if (Test-Path -LiteralPath $dist) {
 
 # ------------------------------------------------------------------ 工具函数
 
-function Get-ProductVersion {
+function Get-BundleFunctionDefinition {
     <#
     .SYNOPSIS
-        从 WinstConstants.ps1 读产品版本（唯一来源）。
-    #>
-    if (-not (Test-Path -LiteralPath $constantsPath -PathType Leaf)) {
-        throw ('缺少版本来源文件：{0}' -f $constantsPath)
-    }
-
-    . $constantsPath
-    $value = Get-WinstProductVersion
-    if (-not $value) {
-        throw ('{0} 里的 Get-WinstProductVersion 没有返回值' -f $constantsPath)
-    }
-    return [string]$value
-}
-
-function Get-FunctionNameFromText {
-    <#
-    .SYNOPSIS
-        用 AST 取出一个 .ps1 里定义的全部函数名（含嵌套定义）。
+        解析函数定义，用于检查重名、导出公共函数及定位产品版本的返回代码。
     #>
     param([string]$Path, [string]$Text)
 
@@ -88,14 +71,10 @@ function Get-FunctionNameFromText {
         throw ('{0}: 语法错误：{1}（第 {2} 行）' -f $Path, $parseErrors[0].Message, $parseErrors[0].Extent.StartLineNumber)
     }
 
-    $definitions = $ast.FindAll({
+    return $ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
         }, $true)
-
-    foreach ($definition in $definitions) {
-        $definition.Name
-    }
 }
 
 function Get-SourceScriptFile {
@@ -241,22 +220,28 @@ function New-BundleText {
                 $line++
 
                 $source = [IO.File]::ReadAllText($file.FullName)
-                $body = Get-BundleBody -Text $source
-                [void]$builder.Append($body)
-                for ($pos = $body.IndexOf("`n"); $pos -ge 0; $pos = $body.IndexOf("`n", $pos + 1)) { $line++ }
-
-                $names = @(Get-FunctionNameFromText -Path $file.FullName -Text $source)
-                foreach ($name in $names) {
+                $definitions = @(Get-BundleFunctionDefinition -Path $file.FullName -Text $source)
+                foreach ($definition in $definitions) {
+                    $name = $definition.Name
                     if ($ownerByFunction.ContainsKey($name)) {
                         $duplicates.Add(('{0}（{1} 与 {2}）' -f $name, $ownerByFunction[$name], $relative))
                     } else {
                         $ownerByFunction[$name] = $relative
                     }
+                    if ($role -eq 'Public') { $publicNames.Add($name) }
+
+                    if ($name -eq 'Get-WinstProductVersion') {
+                        # 只在合并文本中替换执行语句，保留函数签名，并让旧版安装器仍可按 AST 读取版本。
+                        $statements = $definition.Body.EndBlock.Statements
+                        $start = $statements[0].Extent.StartOffset
+                        $length = $statements[-1].Extent.EndOffset - $start
+                        $source = $source.Remove($start, $length).Insert($start, "return '$Version'")
+                    }
                 }
 
-                if ($role -eq 'Public') {
-                    foreach ($name in $names) { $publicNames.Add($name) }
-                }
+                $body = Get-BundleBody -Text $source
+                [void]$builder.Append($body)
+                for ($pos = $body.IndexOf("`n"); $pos -ge 0; $pos = $body.IndexOf("`n", $pos + 1)) { $line++ }
             }
         }
 
@@ -306,15 +291,10 @@ function New-BundleManifestText {
     #>
     param([Parameter(Mandatory = $true)][string]$Version)
 
-    $parsed = $null
-    if (-not [version]::TryParse($Version, [ref]$parsed)) {
-        throw ('产品版本 {0} 不是 <主>.<次>.<修订> 形式，无法写进 ModuleVersion；请修正 Get-WinstProductVersion' -f $Version)
-    }
-
     return @"
 @{
     RootModule           = '$bundleName.psm1'
-    ModuleVersion        = '$($parsed.ToString())'
+    ModuleVersion        = '$Version'
     GUID                 = '2c5a7f34-3b9e-4c86-9d21-5f0d8a6b17e2'
     Author               = 'winst'
     CompanyName          = 'winst'
@@ -352,12 +332,13 @@ function Write-Utf8BomFile {
 # -------------------------------------------------------------- 1. 版本与模块
 
 try {
-    $version = Get-ProductVersion
-    $versionSource = $constantsPath.Substring($repo.Length + 1)
+    . $constantsPath
+    $versionFile = Get-Item -LiteralPath (Join-Path $repo 'VERSION.txt') -ErrorAction Stop
+    $version = ConvertFrom-WinstVersionFileText -Text (Get-Content -LiteralPath $versionFile.FullName -Raw -Encoding UTF8 -ErrorAction Stop)
     $modules = @(Get-ChildItem -LiteralPath $modulesDir -Directory -ErrorAction Stop | Sort-Object Name)
     if ($modules.Count -eq 0) { throw ('{0} 下没有任何模块目录' -f $modulesDir) }
 
-    Write-Host ('  产品版本   : {0}（来自 {1} -> Get-WinstProductVersion）' -f $version, $versionSource) -ForegroundColor Gray
+    Write-Host ('  产品版本   : {0}（来自 {1}）' -f $version, $versionFile.Name) -ForegroundColor Gray
     Write-Host ('  模块       : {0} 个（按目录名排序）' -f $modules.Count) -ForegroundColor Gray
 
     # ------------------------------------------------- 模块目录结构一致性
@@ -400,7 +381,7 @@ try {
         $installText = ''
         try { $installText = (New-Object Text.UTF8Encoding($false, $true)).GetString($installBytes) }
         catch { $installProblems.Add('install.ps1 含有非法 UTF-8 字节。') }
-        if ($installText -match '(?im)^[ \t]*#Requires') {
+        if ($installText -match '(?m)^[ \t]*#Requires') {
             $installProblems.Add('install.ps1 里有 #Requires。无 BOM 时 iex 会忽略它，有 BOM 时会直接报错；一行安装脚本不需要它。')
         }
         if ($installText -match "(?<!`r)`n") {
@@ -472,9 +453,9 @@ try {
     $manifestBody = (New-BundleManifestText -Version $version) -replace "(?<!`r)`n", "`r`n"
     Write-Utf8BomFile -Path $bundleManifestPath -Text $manifestBody
 
-    # 生成的两个文件用「源码里最新的修改时间」做时间戳：
+    # 生成的两个文件取源码和版本文件中的最新修改时间：
     # 源码没变时重复构建得到同一个 zip，便于核对 sha512。
-    $stamp = $sourceFiles[0].LastWriteTime
+    $stamp = $versionFile.LastWriteTime
     foreach ($file in $sourceFiles) {
         if ($file.LastWriteTime -gt $stamp) { $stamp = $file.LastWriteTime }
     }
@@ -596,7 +577,7 @@ Write-Host ('  sha512     : {0}' -f $hash) -ForegroundColor DarkGray
 Write-Host ('  校验文件   : {0}' -f $sidecar) -ForegroundColor Gray
 Write-Host ''
 Write-Host ('  试跑产物   : {0}' -f (Join-Path $releaseDir 'winst.cmd')) -ForegroundColor Cyan
-Write-Host ('  版本号来源 : {0} -> Get-WinstProductVersion（发版前自行修改，tag 用 v{1}）' -f $versionSource, $version) -ForegroundColor Cyan
+Write-Host ('  版本号来源 : {0}（发版前自行修改，tag 用 v{1}）' -f $versionFile.Name, $version) -ForegroundColor Cyan
 Write-Host ('  下一步     : 把 dist\winst.zip 与 dist\winst.zip.sha512 作为 release 资产上传。') -ForegroundColor Cyan
 Write-Host ''
 

@@ -16,7 +16,7 @@ function Invoke-SettingItem {
         [string]$CurrentDisplay,
         [string]$CurrentTag,
         [string]$Hint,
-        [scriptblock]$Validator = $null
+        [scriptblock]$Validator
     )
 
     Write-Section $DisplayName

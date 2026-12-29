@@ -9,10 +9,10 @@ function Get-EntryInt {
         $Entry,
         [Parameter(Mandatory = $true)]
         [string]$Key,
-        [int]$Default = 0
+        [int]$Default
     )
 
-    $value = Get-EntryValue -Entry $Entry -Key $Key -Default $null
+    $value = Get-EntryValue -Entry $Entry -Key $Key
     if ($null -eq $value) { return $Default }
     $number = 0
     if ([int]::TryParse(([string]$value).Trim(), [ref]$number)) { return $number }

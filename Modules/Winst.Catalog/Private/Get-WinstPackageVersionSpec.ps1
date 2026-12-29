@@ -18,7 +18,7 @@ function Get-WinstPackageVersionSpec {
     #>
     param($Source)
 
-    $node = Get-EntryValue -Entry $Source -Key 'packageVersion' -Default $null
+    $node = Get-EntryValue -Entry $Source -Key 'packageVersion'
     if ($null -eq $node) { return $null }
 
     $pathText = (Get-EntryString -Entry $node -Key 'path').Trim()

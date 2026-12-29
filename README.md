@@ -85,11 +85,13 @@ winst config list
 winst help
 ```
 
-全局参数（写在命令前后都行）：`--pkg-dir`、`--install-root`、`--proxy`、`--offline`、`--dry-run`、`--yes` / `-y`、`--verbose`。完整命令与选项见 [docs/cli.md](docs/cli.md)。
+`--offline`、`--dry-run` 等[全局参数](docs/cli.md#全局参数)可以写在命令前后，例如 `winst --offline list` 和 `winst list --offline` 等效。
+
+多项安装、更新或下载会在传输前[集中收集缺少的直链](docs/cli.md#在终端粘贴下载直链)。`--yes` 跳过常规确认，仍允许粘贴。无人值守可用 `winst update --all --yes --no-prompt`，缺少直链的项目会报错，其他独立项目继续处理。
 
 ### 制作 U 盘离线套装
 
-在联网电脑上用 `winst bundle edit setup.list` 选好软件并保存。如果主包需要[手动粘贴直链](docs/cli.md#在终端粘贴下载直链)，请先在终端执行 `winst download <id>`。打包时不会提示粘贴。
+在联网电脑上用 `winst bundle edit setup.list` 选好软件并保存。制作完整套件时请准备好所需直链，缺少必需文件会停止制作。
 
 首次打包请使用空目录。重复打包会替换 `Modules\`、启动脚本、`LICENSE` 和同名安装清单等文件。
 
@@ -107,41 +109,18 @@ winst bundle pack setup.list E:\winst-kit
 
 用 `winst config list` 查看当前配置和取值来源。一般配置项通过 `winst config set <key> <value>` 写入[数据目录](#数据位置)的 `config.json`。设置 FluxDown Token 时运行 `winst config set fluxdownToken`，按提示隐藏输入。
 
-配置项的默认值和完整说明见 [数据文件：config.json](docs/data-files.md#configjson)。代理模式支持 `auto`、`always`、`off`、`download-direct`；清除 winst 显式代理使用 `winst config reset proxy`，设置菜单也可输入 `-` 清除。
-
-默认 HTTP 请求继承系统代理与 PAC。`off` 只禁用 winst 配置的显式代理，当次传入 `--proxy` 时按 `always` 处理。
-
-目录可用环境变量 `WINST_INSTALL_ROOT`、`WINST_PKG_DIR` 覆盖，命令行参数优先级最高。软件源列表和远程清单缓存位于 `<pkgDir>\manifests\`，会随包目录切换。
+使用 `winst config reset proxy` 或在设置菜单输入 `-` 清除显式代理。当次指定的 `--proxy` 优先，即使配置为 `off` 也按 `always` 处理。代理模式、系统代理与 PAC、目录覆盖顺序见[配置表](docs/data-files.md#configjson)。
 
 ## 数据位置
 
-```
-%USERPROFILE%\.winst\            数据目录（WINST_HOME 覆盖）
-├── config.json                  用户配置
-├── lists\setup.list             默认安装清单
-└── apps\                        安装包缓存（pkgDir 默认值）
-    ├── winst.json               缓存索引
-    ├── <id>\                    各软件的安装包
-    └── manifests\               软件源列表、源缓存、本地清单
-
-<installRoot>\                   安装根目录（默认 %USERPROFILE%\winst）
-├── state.json                   安装台账
-├── winst\                       winst 自身
-└── <id>\                        各软件安装目录
-```
-
+- 数据目录默认为 `%USERPROFILE%\.winst\`，可用 `WINST_HOME` 覆盖。常用文件有 `config.json`、`lists\setup.list` 和默认包目录下的 `apps\winst.json`。软件源列表和清单缓存位于 `<pkgDir>\manifests\`，随包目录切换。
+- 安装根目录默认为 `%USERPROFILE%\winst\`，包含安装台账 `state.json` 和各软件的安装目录。可用 `WINST_INSTALL_ROOT` 覆盖，命令行参数优先。
 - 脚本同目录已有 `apps\` 时，优先于配置文件中的 `pkgDir`。命令行参数和 `WINST_PKG_DIR` 仍可覆盖它。
 - 脚本同目录已有 `lists\` 时，`bundle` 优先在该目录读写安装清单，否则使用数据目录下的 `lists\`。
 - 本地软件源清单还可放在脚本同目录的 `manifest.json` 或 `manifests\*.json`，无需添加软件源。
 
-数据文件格式见 [docs/data-files.md](docs/data-files.md)。
-
-完整的命令、清单规范和安装流程见[文档索引](docs/README.md)。
+完整目录布局和数据格式见[数据文件](docs/data-files.md)，其他主题见[文档索引](docs/README.md)。
 
 ## 开发与发布
 
-```bat
-build.cmd
-```
-
-构建输出 `dist\winst\`、`dist\winst.zip` 和 `dist\winst.zip.sha512`。发布 zip 包含 `winst.ps1`、`winst.cmd`、`LICENSE` 与合并后的 `Modules\Winst\`；版本号定义在 `Get-WinstProductVersion`。开发约定与发布步骤见 [docs/development.md](docs/development.md)。
+在仓库根目录运行 `build.cmd`，生成 `dist\winst\`、`dist\winst.zip` 和 `dist\winst.zip.sha512`。修改产品版本只需编辑根目录的 [VERSION.txt](VERSION.txt)。构建时版本号会写入发布模块。详见[开发与发布](docs/development.md)。

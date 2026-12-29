@@ -25,7 +25,7 @@ function Test-WinstProxyModeValue {
     #>
     param([string]$Value)
 
-    $mode = ([string]$Value).Trim().ToLowerInvariant()
+    $mode = $Value.Trim().ToLowerInvariant()
     if (@('auto', 'always', 'off', 'download-direct') -contains $mode) { return $mode }
     return ''
 }

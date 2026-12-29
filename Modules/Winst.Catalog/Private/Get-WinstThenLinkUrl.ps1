@@ -20,14 +20,12 @@ function Get-WinstThenLinkUrl {
     }
     foreach ($note in @($transitPage.Notes)) { if ($note) { $Result.Notes += $note } }
 
-    $thenLinkLocator = Get-EntryValue -Entry $ThenLinkSpec -Key 'link' -Default $null
+    $thenLinkLocator = Get-EntryValue -Entry $ThenLinkSpec -Key 'link'
     $transitMatches = @()
     foreach ($anchor in @($transitPage.Anchors)) {
         if ($null -ne $thenLinkLocator -and -not (Test-AnchorMatches -Anchor $anchor -Spec $thenLinkLocator)) { continue }
-        $href = ([string]$anchor['Href']).Trim()
-        if (-not $href) { continue }
-        if ($href -match '^(?i)(javascript:|mailto:|#)') { continue }
-        try { $absolute = ([Uri]::new([Uri]$transitPage.BaseUrl, $href)).AbsoluteUri } catch { $absolute = $href }
+        $absolute = Resolve-WinstAnchorUrl -Anchor $anchor -Page $transitPage
+        if (-not $absolute) { continue }
         $transitMatches += $absolute
     }
     $transitMatches = @(Get-DistinctValues -Values $transitMatches)

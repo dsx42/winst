@@ -7,8 +7,8 @@ function Get-WinstUninstallSnapshotFromPlan {
     #>
     param($Plan)
 
-    if ($null -eq $Plan) { return (ConvertTo-WinstUninstallSnapshot -Block $null) }
-    $block = Get-EntryValue -Entry $Plan -Key 'uninstall' -Default $null
-    $detect = Get-EntryValue -Entry $Plan -Key 'detect' -Default $null
+    if ($null -eq $Plan) { return (ConvertTo-WinstUninstallSnapshot) }
+    $block = Get-EntryValue -Entry $Plan -Key 'uninstall'
+    $detect = Get-EntryValue -Entry $Plan -Key 'detect'
     return (ConvertTo-WinstUninstallSnapshot -Block $block -NameRuleFallback (Get-EntryString -Entry $detect -Key 'name'))
 }

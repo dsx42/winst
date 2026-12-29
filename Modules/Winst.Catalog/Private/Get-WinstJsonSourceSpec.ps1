@@ -9,7 +9,7 @@ function Get-WinstJsonSourceSpec {
     #>
     param($Entry)
 
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     $apiUrl = (Get-EntryString -Entry $source -Key 'apiUrl').Trim()
     if (-not $apiUrl) {
         return @{ Error = '软件源里没有填写接口地址（source.apiUrl）' }

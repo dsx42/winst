@@ -17,7 +17,7 @@ function Get-WinstPathGroupKey {
     #>
     param([string]$Path)
 
-    $text = ([string]$Path).Trim()
+    $text = $Path.Trim()
     if (-not $text) { return '' }
 
     $segments = @($text -split '[\\/]')

@@ -24,7 +24,8 @@ function Get-WinstCachedOverviewReady {
     $refresh = Update-WinstDisplaySources -Context $Context -Ids $displayIds
     Write-WinstRefreshErrors -Errors $refresh.Errors
 
-    if ($Repair -and -not [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($Repair -and -not ($options -and $options.DryRun)) {
         Write-Host '  正在读取安装记录 …' -ForegroundColor Gray
         $null = Invoke-Repair -Context $Context -Quiet -SourcesReady
     }

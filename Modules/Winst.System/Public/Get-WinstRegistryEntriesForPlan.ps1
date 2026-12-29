@@ -18,7 +18,7 @@ function Get-WinstRegistryEntriesForPlan {
     .OUTPUTS
         [object[]]：命中的卸载记录；无规则 / 无命中时返回空数组
     #>
-    param($Plan, [string]$InstallDir = '', [hashtable]$Status = $null)
+    param($Plan, [string]$InstallDir, [hashtable]$Status)
 
     if ($null -ne $Status) { $Status.Ok = $false; $Status.Error = '没有可用的注册表名称规则' }
 

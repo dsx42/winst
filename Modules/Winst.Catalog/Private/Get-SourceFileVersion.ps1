@@ -18,7 +18,7 @@ function Get-SourceFileVersion {
     $result = @{ Ok = $true; Version = $Version; Error = '' }
     if ($null -eq $Item) { return $result }
 
-    $spec = Get-EntryValue -Entry $Item -Key 'versionRewrite' -Default $null
+    $spec = Get-EntryValue -Entry $Item -Key 'versionRewrite'
     if ($null -eq $spec) { return $result }
 
     $rules = New-WinstVersionRewriteRules -Spec $spec

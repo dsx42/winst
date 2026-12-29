@@ -17,7 +17,7 @@ function ConvertTo-WinstCacheIndexEntry {
     })
     # 每个包文件的 sha256
     $hashes = New-WinstOrdinalDictionary -IgnoreCase
-    $hashObj = Get-EntryValue -Entry $Entry -Key 'hashes' -Default $null
+    $hashObj = Get-EntryValue -Entry $Entry -Key 'hashes'
     foreach ($pair in @(Get-WinstEntryPairs -Entry $hashObj)) {
         $key = [string]$pair[0]
         $value = [string]$pair[1]
@@ -26,7 +26,7 @@ function ConvertTo-WinstCacheIndexEntry {
     # 每个包文件「按软件源声明算法」的摘要（如 Maven 的 sha512；软件源声明非 sha256 时用它免去重算）
     # 读自 JSON 时嵌套对象是 PSCustomObject（不是 IDictionary），两种形态都要认
     $manifestHashes = New-WinstOrdinalDictionary -IgnoreCase
-    $manifestObj = Get-EntryValue -Entry $Entry -Key 'manifestHashes' -Default $null
+    $manifestObj = Get-EntryValue -Entry $Entry -Key 'manifestHashes'
     if ($null -ne $manifestObj) {
         foreach ($pair in @(Get-WinstEntryPairs -Entry $manifestObj)) {
             $fileKey = [string]$pair[0]
@@ -43,7 +43,7 @@ function ConvertTo-WinstCacheIndexEntry {
     }
     # 每个文件的记账：
     # 旧索引没有该字段时留空（首次用到时再建立基线），不报错、不误判
-    $fileMeta = Copy-WinstFileMeta -FileMeta (Get-EntryValue -Entry $Entry -Key 'fileMeta' -Default $null)
+    $fileMeta = Copy-WinstFileMeta -FileMeta (Get-EntryValue -Entry $Entry -Key 'fileMeta')
 
     $result = [ordered]@{
         version        = $version

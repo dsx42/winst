@@ -1,74 +1,73 @@
 ﻿#Requires -Version 5.1
 
+function Get-WinstDependencyAction {
+    param($Entry, $Ledger)
+
+    $installed = Get-EntryString $Ledger 'version'
+    if (-not $installed) { return '未安装' }
+    # 包内取版或缓存版本不能独立证明已有更新。
+    $version = [string]$Entry['Version']
+    if ($version -and -not (Get-EntryBool $Entry['Plan'] 'versionFromPackage') -and
+        -not (Get-EntryBool $Entry['Plan'] 'versionFromCache') -and
+        (Compare-WinstVersion -A $version -B $installed) -gt 0) {
+        return ('可更新到 {0}' -f $version)
+    }
+}
+
 function Get-WinstInstallTargetDependencies {
     <#
     .SYNOPSIS
-        解析传递依赖里需要动作的部分（未安装 / 可更新），并打印缺失与汇总提示。
+        按本体选定的来源展开依赖，保留每个安装或更新步骤所选的来源条目。
     .OUTPUTS
-        需要安装或更新的依赖步骤，每项包含 Name、Row 和 ActionText。
+        @{ Ok; Steps = @( @{ Name; Entry; ActionText } ); Network; Error }
     #>
-    param([hashtable]$Context, $Plan, [string]$PlanId, $State, [switch]$SkipDependencies, [switch]$IsDownloadPlan)
+    param([hashtable]$Context, $Plan, $State)
 
-    $depSteps = @()
-    $depMissing = @()
-    # 仅下载类型不安装到电脑，依赖对它无意义，因此不处理；依赖自身的安装用 -SkipDependencies 复用本函数。
-    if (-not $SkipDependencies -and -not $IsDownloadPlan) {
-        $depDeclared = @(Get-EntryArray -Entry $Plan -Key 'dependencies')
-        if ($depDeclared.Count -gt 0 -and $PlanId) {
-            $resolvedDeps = Resolve-WinstDependencyOrder -Context $Context -Id $PlanId -Plan $Plan
-            if (-not $resolvedDeps.Ok) {
-                Write-Host ('    提示: 无法解析依赖（{0}），本次只处理本体。' -f $resolvedDeps.Error) -ForegroundColor DarkYellow
-            } else {
-                $depMissing = @($resolvedDeps.Missing)
-                $depIndex = Get-WinstDependencyIndex -Context $Context
-                foreach ($one in @($resolvedDeps.Order)) {
-                    $depId = [string]$one['Id']
-                    $depRow = $null
-                    if ($depIndex['Rows'].Contains($depId)) { $depRow = $depIndex['Rows'][$depId] }
-                    $depEntry = $null
-                    if ($depRow) { $depEntry = Get-WinstRowBestPlanEntry -Row $depRow }
-                    if (-not $depEntry -or -not $depEntry['Plan']) {
-                        $depMissing += @{ Id = $depId }
-                        continue
-                    }
+    $result = @{ Ok = $true; Steps = @(); Network = $false; Error = '' }
+    $planId = Get-EntryString $Plan 'id'
+    if ((Get-EntryString $Plan 'type') -eq 'download' -or -not @(Get-EntryArray $Plan 'dependencies').Count) { return $result }
 
-                    # 递归安装必须使用解析闭包时选定的来源，不能再次默认挑中其它来源。
-                    $depRow = Copy-WinstObjectShallow -InputObject $depRow
-                    $depRow['Sources'] = @($depEntry)
-                    $depLedger = Get-WinstInstalledApp -State $State -Id $depId
-                    $depInstalledVersion = Get-EntryString -Entry $depLedger -Key 'version'
-                    $depTargetVersion = [string]$depEntry['Version']
-                    if ((Get-EntryBool -Entry $depEntry['Plan'] -Key 'versionFromPackage') -or
-                        (Get-EntryBool -Entry $depEntry['Plan'] -Key 'versionFromCache')) { $depTargetVersion = '' }
-                    $depActionText = ''
-                    if (-not $depInstalledVersion) {
-                        $depActionText = '未安装'
-                    } elseif ($depTargetVersion -and ((Compare-WinstVersion -A $depTargetVersion -B $depInstalledVersion) -gt 0)) {
-                        $depActionText = ('可更新到 {0}' -f $depTargetVersion)
-                    }
-                    if (-not $depActionText) { continue }   # 没有明确更新证据时不自动处理已安装依赖。
-
-                    $depName = [string]$depRow['Name']
-                    if (-not $depName) { $depName = $depId }
-                    $depSteps += @{
-                        Name             = $depName
-                        Row              = $depRow
-                        ActionText       = $depActionText
-                    }
-                }
-            }
+    # 新目标或刷新后的来源可能引入尚未解析的依赖。每个 id 本轮只检查一次。
+    $checked = New-WinstOrdinalDictionary
+    $networkIds = New-WinstOrdinalDictionary
+    while ($true) {
+        $resolved = Resolve-WinstDependencyOrder -Context $Context -Id $planId -Plan $Plan
+        if (-not $resolved.Ok) {
+            $result.Ok = $false
+            $result.Error = $resolved.Error
+            return $result
         }
+        $dependencies = @($resolved.Missing) + @($resolved.Order)
+        $ids = @(foreach ($dep in $dependencies) {
+            $id = [string]$dep['Id']
+            if (-not $checked.Contains($id)) { $checked[$id] = $true; $id }
+        })
+        if (-not $ids.Count) { break }
+        $refresh = Update-WinstDisplaySources -Context $Context -Ids $ids -Quiet
+        Write-WinstRefreshErrors -Errors $refresh.Errors
+        foreach ($id in $refresh.NetworkIds) { $networkIds[$id] = $true }
+        if ($refresh.Skipped -or -not $refresh.Refreshed) { break }
     }
 
-    foreach ($miss in @($depMissing)) {
-        Write-Host ('    提示: 依赖「{0}」在软件源里不存在或没有可用安装计划，已跳过（不影响本体的安装）。' -f [string]$miss['Id']) -ForegroundColor DarkYellow
-    }
-    if ($depSteps.Count -gt 0) {
-        $depParts = @()
-        foreach ($step in @($depSteps)) {
-            $depParts += ('{0}（{1}）' -f [string]$step['Name'], [string]$step['ActionText'])
+    $rows = (Get-WinstDependencyIndex -Context $Context)['Rows']
+    foreach ($dep in $dependencies) {
+        $id = [string]$dep['Id']
+        $ledger = Get-WinstInstalledApp -State $State -Id $id
+        $entry = $null
+        if ($rows.Contains($id)) { $entry = Get-WinstRowBestPlanEntry -Row $rows[$id] }
+        if (-not $entry -or -not $entry['Plan']) {
+            if ($ledger) { continue }
+            $result.Ok = $false
+            $result.Network = $networkIds.Contains($id)
+            $result.Error = ('依赖「{0}」未安装且没有可用的安装计划，已跳过「{1}」。' -f $id, $planId)
+            return $result
         }
-        Write-Host ('    依赖: 将一并处理 {0}' -f ($depParts -join '、')) -ForegroundColor DarkYellow
+
+        $action = Get-WinstDependencyAction -Entry $entry -Ledger $ledger
+        if (-not $action) { continue }
+        $name = [string]$rows[$id]['Name']
+        if (-not $name) { $name = $id }
+        $result.Steps += @{ Name = $name; Entry = $entry; ActionText = $action }
     }
-    return $depSteps
+    return $result
 }

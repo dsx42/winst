@@ -22,11 +22,9 @@ function Test-WinstSafePathSegment {
     )
 
     if (-not $Name) { return $false }
-    $text = [string]$Name
-    if ($text.Length -gt $MaxLength) { return $false }
-    if ($text -ne $text.Trim()) { return $false }
-    if ($text.EndsWith('.')) { return $false }
-    if ($text.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) { return $false }
-    if (Test-WinstReservedDeviceName -Name $text) { return $false }
-    return $true
+    if ($Name.Length -gt $MaxLength) { return $false }
+    if ($Name -ne $Name.Trim()) { return $false }
+    if ($Name.EndsWith('.')) { return $false }
+    if ($Name.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) { return $false }
+    return -not (Test-WinstReservedDeviceName -Name $Name)
 }

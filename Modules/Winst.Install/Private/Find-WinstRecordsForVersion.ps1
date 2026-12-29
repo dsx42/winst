@@ -11,12 +11,12 @@ function Find-WinstRecordsForVersion {
     .OUTPUTS
         [object[]]：命中的卸载记录；无匹配时返回空数组
     #>
-    param($Plan, [string]$Version, $Entries = $null)
+    param($Plan, [string]$Version, $Entries)
 
-    $text = ([string]$Version).Trim()
+    $text = $Version.Trim()
     if (-not $text) { return @() }
     $hits = $Entries
-    if ($null -eq $hits) { $hits = @(Get-WinstRegistryEntriesForPlan -Plan $Plan -InstallDir '') }
+    if ($null -eq $hits) { $hits = @(Get-WinstRegistryEntriesForPlan -Plan $Plan) }
     if ($hits.Count -eq 0) { return @() }
 
     $matched = @()

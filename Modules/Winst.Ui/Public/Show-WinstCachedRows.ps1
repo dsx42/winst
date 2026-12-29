@@ -29,8 +29,8 @@ function Show-WinstCachedRows {
     }
 
     # 统计信息（列表顶部与底部各给一份）
-    $packageNoun = '安装包'
-    if ($downloadTypeCount -gt 0 -and $downloadTypeCount -eq $items.Count) { $packageNoun = '软件包' }
+    $allDownload = $downloadTypeCount -gt 0 -and $downloadTypeCount -eq $items.Count
+    $packageNoun = if ($allDownload) { '软件包' } else { '安装包' }
     $summaryText = ('共 {0} 个软件' -f $items.Count)
     $summaryColor = 'DarkGray'
     $summaryNotes = @()
@@ -50,7 +50,7 @@ function Show-WinstCachedRows {
             Write-Host ('  u) 更新已安装的软件（把上面 {0} 个可以更新的软件更新到最新版）' -f $installedUpdatable) -ForegroundColor White
         }
         if ($packageUpdatable -gt 0) {
-            if ($downloadTypeCount -gt 0 -and $downloadTypeCount -eq $items.Count) {
+            if ($allDownload) {
                 Write-Host ('  d) 更新全部软件包（把上面 {0} 个过期的软件包换成最新版）' -f $packageUpdatable) -ForegroundColor White
             } else {
                 Write-Host ('  d) 下载全部更新包（把上面 {0} 个过期的安装包换成最新版）' -f $packageUpdatable) -ForegroundColor White

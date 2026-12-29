@@ -32,7 +32,7 @@ function Resolve-WinstShortcutTarget {
     $linkTarget = $main
     if (-not [IO.Path]::IsPathRooted($linkTarget)) { $linkTarget = Join-WinstPath $InstallDir $linkTarget }
 
-    if ($linkTarget -match '(?i)\.ps1$') {
+    if ($linkTarget -match '\.ps1$') {
         try {
             $linkTarget = New-WinstScriptLauncher -ScriptPath $linkTarget
         } catch {

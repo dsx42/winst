@@ -7,9 +7,9 @@ function Get-WinstMainProgram {
     #>
     param($Plan)
 
-    $install = Get-EntryValue -Entry $Plan -Key 'install' -Default $null
+    $install = Get-EntryValue -Entry $Plan -Key 'install'
     $method = ConvertTo-WinstEntryType -Type (Get-EntryString -Entry $install -Key 'method')
-    if ($method -eq 'portable' -or $method -eq 'file') {
+    if ($method -in @('portable', 'file')) {
         return (Get-EntryString -Entry $install -Key 'mainExe')
     }
     return ''

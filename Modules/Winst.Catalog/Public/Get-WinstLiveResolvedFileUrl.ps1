@@ -23,7 +23,7 @@ function Get-WinstLiveResolvedFileUrl {
         return $result
     }
 
-    $download = Get-EntryValue -Entry $resolved.Plan -Key 'download' -Default $null
+    $download = Get-EntryValue -Entry $resolved.Plan -Key 'download'
     $files = @(Get-EntryArray -Entry $download -Key 'files')
     if ($Index -lt 0 -or $Index -ge $files.Count) {
         $result.Error = ('刷新后的软件源中已没有文件 {0} 所在的位置（第 {1} 项）' -f $FileName, ($Index + 1))

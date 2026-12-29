@@ -8,7 +8,7 @@ function ConvertTo-HtmlText {
     param([string]$Html)
 
     if (-not $Html) { return '' }
-    $text = $Html -replace '(?is)<(script|style)\b.*?</\1>', ' '
+    $text = $Html -replace '(?s)<(script|style)\b.*?</\1>', ' '
     $text = $text -replace '(?s)<[^>]*>', ' '
     $text = [System.Net.WebUtility]::HtmlDecode($text)
     $text = $text -replace '\s+', ' '

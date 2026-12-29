@@ -33,11 +33,11 @@ function New-WinstVersionRewriteRules {
         }
 
         $pattern = Get-EntryString -Entry $item -Key 'pattern'
-        $replaceValue = Get-EntryValue -Entry $item -Key 'replace' -Default $null
+        $replaceValue = Get-EntryValue -Entry $item -Key 'replace'
         $templateFrom = Get-EntryString -Entry $item -Key 'from'
-        $templateToValue = Get-EntryValue -Entry $item -Key 'to' -Default $null
-        $stripPrefixValue = Get-EntryValue -Entry $item -Key 'stripPrefix' -Default $null
-        $stripSuffixValue = Get-EntryValue -Entry $item -Key 'stripSuffix' -Default $null
+        $templateToValue = Get-EntryValue -Entry $item -Key 'to'
+        $stripPrefixValue = Get-EntryValue -Entry $item -Key 'stripPrefix'
+        $stripSuffixValue = Get-EntryValue -Entry $item -Key 'stripSuffix'
 
         $formCount = 0
         if ($pattern -or $null -ne $replaceValue) { $formCount++ }

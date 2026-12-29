@@ -11,7 +11,7 @@ function Get-WinstVersionKindError {
     param([string]$Kind)
 
     $k = ''
-    if ($Kind) { $k = ([string]$Kind).Trim() }
+    if ($Kind) { $k = $Kind.Trim() }
     if (-not $k) { return '' }
     if (Get-VersionKindPattern -Kind $k) { return '' }
     return ('不认识的版本识别器「{0}」；可用 {1}' -f $k, ((Get-VersionKindList) -join '、'))

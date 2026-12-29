@@ -82,6 +82,10 @@ function Invoke-WinstConfigCommand {
             Write-Host '  请运行 winst config set fluxdownToken，并按提示隐藏输入。' -ForegroundColor Yellow
             return 1
         }
+        if ((Get-WinstState -Name WinstOptions).NoPrompt) {
+            Write-Host '  设置 FluxDown API Token 需要隐藏输入，请移除 --no-prompt。' -ForegroundColor Yellow
+            return 1
+        }
         if (Read-WinstFluxTokenSetting -Context $Context) { return 0 }
         return 1
     }

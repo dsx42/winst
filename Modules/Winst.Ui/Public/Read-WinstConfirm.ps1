@@ -20,5 +20,5 @@ function Read-WinstConfirm {
     $text = Read-WinstAnswerText -Prompt $Prompt
     if ($null -eq $text) { return $false }
     if (-not $text) { return ($Default -eq 'y') }
-    return [bool]($text -match '^(?i)y(es)?$')
+    return ($text -match '^y(es)?$')
 }

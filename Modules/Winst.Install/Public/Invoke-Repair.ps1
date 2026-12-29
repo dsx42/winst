@@ -37,8 +37,9 @@ function Invoke-Repair {
 
     if (-not $Quiet) { Write-Section '修复安装记录' }
 
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
-    $verbose = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
+    $verbose = $options -and $options.Verbose
 
     $catalog = Get-WinstRepairCatalog -Context $Context -Quiet:$Quiet -SourcesReady:$SourcesReady
     $planLookup = $catalog.Plan

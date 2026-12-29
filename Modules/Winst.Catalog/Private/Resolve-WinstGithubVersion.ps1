@@ -1,5 +1,14 @@
 ﻿#Requires -Version 5.1
 
+function Get-WinstReleaseText {
+    param($Releases, [string]$Tag, [string]$Field)
+
+    foreach ($item in @($Releases)) {
+        if ([string]$item['Tag'] -ceq $Tag) { return [string]$item[$Field] }
+    }
+    return ''
+}
+
 function Resolve-WinstGithubVersion {
     <#
     .SYNOPSIS
@@ -13,72 +22,53 @@ function Resolve-WinstGithubVersion {
     #>
     param([hashtable]$Context, $Source, [string]$Repo, [string]$ChosenTag, $Releases, [string]$Version)
 
+    $result = @{ Error = ''; Version = ''; ResultVersion = ''; VersionFrom = ''; VersionKind = ''; VersionBetween = @() }
     $versionFrom = (Get-EntryString -Entry $Source -Key 'versionFrom').Trim().ToLowerInvariant()
     if (-not $versionFrom) { $versionFrom = 'tag' }
     $versionKind = (Get-EntryString -Entry $Source -Key 'versionKind').Trim()
     $versionBetween = @(Get-EntryArray -Entry $Source -Key 'versionBetween')
-    $resultVersion = $Version
 
-    if ($versionFrom -eq 'file') {
-        if (-not $versionKind -and $versionBetween.Count -eq 0) {
-            return @{
-                Error = '软件源里声明了 versionFrom: file（版本号取自下载文件名），但没有写怎么识别——请补上 versionKind 或 versionBetween'
-                Version = ''; ResultVersion = ''; VersionFrom = ''; VersionKind = ''; VersionBetween = @()
-            }
-        }
-    } elseif ($versionFrom -eq 'package') {
-        # 版本号不在发布元数据里：置空等取包（{version} / {tag} 占位符仍按发布 tag 展开，见上）
-        $resultVersion = ''
-    } elseif ($versionFrom -eq 'releaseTitle' -or $versionFrom -eq 'releaseBody') {
-        # 版本号取自发布元数据文本：releaseTitle = 发布标题；releaseBody = 发布正文
+    if ($versionFrom -eq 'file' -and -not $versionKind -and $versionBetween.Count -eq 0) {
+        $result.Error = '软件源里声明了 versionFrom: file（版本号取自下载文件名），但没有写怎么识别——请补上 versionKind 或 versionBetween'
+        return $result
+    }
+    if ($versionFrom -in @('releaseTitle', 'releaseBody')) {
         if ($versionBetween.Count -eq 0) {
-            return @{
-                Error = ('软件源里声明了 versionFrom: {0}（版本号取自发布标题 / 正文），但没有写 versionBetween——请补上截取标记' -f $versionFrom)
-                Version = ''; ResultVersion = ''; VersionFrom = ''; VersionKind = ''; VersionBetween = @()
-            }
+            $result.Error = ('软件源里声明了 versionFrom: {0}（版本号取自发布标题 / 正文），但没有写 versionBetween——请补上截取标记' -f $versionFrom)
+            return $result
         }
-        $kindText = $(if ($versionFrom -eq 'releaseTitle') { '标题' } else { '正文' })
-        $metaSource = ''
-        foreach ($item in @($Releases)) {
-            if ([string]$item['Tag'] -ceq $ChosenTag) {
-                $metaSource = [string]$(if ($versionFrom -eq 'releaseTitle') { $item['Title'] } else { $item['Body'] })
-                break
-            }
-        }
+        $field = if ($versionFrom -eq 'releaseTitle') { 'Title' } else { 'Body' }
+        $kindText = if ($field -eq 'Title') { '标题' } else { '正文' }
+        $metaSource = Get-WinstReleaseText -Releases $Releases -Tag $ChosenTag -Field $field
         if (-not $metaSource) {
             # $Releases 还没取过（releases/latest 路径不读列表）或列表里没有这条 tag → 现读一次发布列表
             try {
-                foreach ($item in @(Get-GitHubReleaseListTags -Context $Context -Repo $Repo)) {
-                    if ([string]$item['Tag'] -ceq $ChosenTag) {
-                        $metaSource = [string]$(if ($versionFrom -eq 'releaseTitle') { $item['Title'] } else { $item['Body'] })
-                        break
-                    }
-                }
+                $releases = @(Get-GitHubReleaseListTags -Context $Context -Repo $Repo)
+                $metaSource = Get-WinstReleaseText -Releases $releases -Tag $ChosenTag -Field $field
             } catch {
-                return @{ Error = ('读取 {0} 的发布元数据失败：{1}' -f $Repo, $_.Exception.Message); Version = ''; ResultVersion = ''; VersionFrom = ''; VersionKind = ''; VersionBetween = @() }
+                $result.Error = ('读取 {0} 的发布元数据失败：{1}' -f $Repo, $_.Exception.Message)
+                return $result
             }
         }
         if (-not $metaSource) {
-            return @{
-                Error = ('{0} 的发布{1}读取失败（tag {2}），无法按 {3} 识别版本' -f $Repo, $kindText, $ChosenTag, $versionFrom)
-                Version = ''; ResultVersion = ''; VersionFrom = ''; VersionKind = ''; VersionBetween = @()
-            }
+            $result.Error = ('{0} 的发布{1}读取失败（tag {2}），无法按 {3} 识别版本' -f $Repo, $kindText, $ChosenTag, $versionFrom)
+            return $result
         }
         $metaVersion = Get-WinstVersionFromText -Text $metaSource -Kind $versionKind -Between $versionBetween
         if (-not $metaVersion) {
             $metaPreview = $metaSource
             if ($metaPreview.Length -gt 120) { $metaPreview = $metaPreview.Substring(0, 120) + '…' }
-            return @{
-                Error = ('{0} 的发布{1}「{2}」里识别不出版本号——请核对 versionBetween / versionKind' -f $Repo, $kindText, $metaPreview)
-                Version = ''; ResultVersion = ''; VersionFrom = ''; VersionKind = ''; VersionBetween = @()
-            }
+            $result.Error = ('{0} 的发布{1}「{2}」里识别不出版本号——请核对 versionBetween / versionKind' -f $Repo, $kindText, $metaPreview)
+            return $result
         }
-        $resultVersion = [string]$metaVersion
         $Version = [string]$metaVersion   # 供逐文件的 {version} 展开与文件记账使用（与 tag 版本解耦）
     }
 
-    return @{
-        Error = ''; Version = $Version; ResultVersion = $resultVersion
-        VersionFrom = $versionFrom; VersionKind = $versionKind; VersionBetween = @($versionBetween)
-    }
+    $result.Version = $Version
+    # 包内取版仍用标签版本展开占位符，最终版本留待取包后确认。
+    if ($versionFrom -ne 'package') { $result.ResultVersion = $Version }
+    $result.VersionFrom = $versionFrom
+    $result.VersionKind = $versionKind
+    $result.VersionBetween = $versionBetween
+    return $result
 }

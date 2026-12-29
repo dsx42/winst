@@ -26,10 +26,11 @@ function Get-WinstRemoteFileProbe {
         [Parameter(Mandatory = $true)]
         [string]$Uri,
         [hashtable]$Context,
-        [hashtable]$Headers = $null,
-        [string]$FinalUriMustContain = ''
+        [hashtable]$Headers,
+        [string]$FinalUriMustContain
     )
 
+    $Headers = Get-WinstBrowserHeaders -Uri $Uri -Headers $Headers
     $attempts = @(Get-WinstProxyAttempts -Context $Context)
     $requestKey = Get-WinstHttpCacheKey -Uri $Uri -Headers $Headers -Method 'Head'
     $cacheKey = 'probe|{0}:{1}|{2}' -f $FinalUriMustContain.Length, $FinalUriMustContain,
@@ -56,7 +57,7 @@ function Get-WinstRemoteFileProbe {
             if ($null -ne $response) {
                 try { $statusCode = [int]$response.StatusCode } catch { $statusCode = 0 }
             }
-            if ($statusCode -eq 404 -or $statusCode -eq 410) {
+            if ($statusCode -in @(404, 410)) {
                 if (Test-WinstBotChallengeResponse -Response $response) {
                     # 404 只是校验页的状态码：文件在浏览器 / 下载引擎下是可以下的，不能判成不存在
                     $attemptState = 'blocked'
@@ -69,7 +70,7 @@ function Get-WinstRemoteFileProbe {
             }
         }
 
-        if ($attemptState -eq 'ok' -or $attemptState -eq 'missing') {
+        if ($attemptState -in @('ok', 'missing')) {
             $state = $attemptState
             break
         }
@@ -79,11 +80,12 @@ function Get-WinstRemoteFileProbe {
         }
     }
 
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.Verbose) {
         Write-Host ('  [verbose] 校验安装包地址 {0} → {1}' -f $Uri, $state) -ForegroundColor DarkGray
     }
 
-    if ($state -eq 'ok' -or $state -eq 'missing') {
+    if ($state -in @('ok', 'missing')) {
         $at = if ($head) { $head.At } else { [DateTime]::Now }
         Set-WinstHttpCacheEntry -Key $cacheKey -Entry @{ At = $at; State = $state }
     }

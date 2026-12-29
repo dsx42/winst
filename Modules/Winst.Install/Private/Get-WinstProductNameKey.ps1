@@ -18,7 +18,7 @@ function Get-WinstProductNameKey {
     #>
     param([string]$DisplayName)
 
-    $text = ([string]$DisplayName).Trim()
+    $text = $DisplayName.Trim()
     if (-not $text) { return '' }
     $text = [regex]::Replace($text, '\d+(?:\.\d+)+(?:_\d+)?', '#')
     # `Runtime - 10.0.13` 与 `Runtime 10.0.13` 只差分隔符，归一成同一种写法

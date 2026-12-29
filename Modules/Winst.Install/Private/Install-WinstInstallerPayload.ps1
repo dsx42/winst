@@ -68,7 +68,7 @@ function Install-WinstInstallerPayload {
             } elseif ($argsText) {
                 $params['ArgumentList'] = $argsText
                 # 静默运行控制台安装器时隐藏新窗口；交互式安装器保留窗口。
-                if ($argsText -match '(?i)(^|\s)(/[sq]|/(quiet|qn|silent|verysilent|passive)|-(quiet|q|silent)|--(quiet|silent))(\s|$)') {
+                if ($argsText -match '(^|\s)(/[sq]|/(quiet|qn|silent|verysilent|passive)|-(quiet|q|silent)|--(quiet|silent))(\s|$)') {
                     $params['WindowStyle'] = 'Hidden'
                 }
             }

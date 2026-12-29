@@ -14,7 +14,7 @@ function Resolve-WinstUninstallerCommand {
     .OUTPUTS
         @{ Ok; Exe; Args; Command; Missing; Error }
     #>
-    param([string]$CommandLine, [string]$ExtraArgs = '')
+    param([string]$CommandLine, [string]$ExtraArgs)
 
     $result = @{ Ok = $false; Exe = ''; Args = ''; Command = ''; Missing = $false; Error = '' }
 
@@ -103,14 +103,14 @@ function Resolve-WinstUninstallerCommand {
                 $token = $token.Substring(1, $token.Length - 2)
                 $actionOffset = 1
             }
-            if ($token -notmatch '(?i)^/i(?:$|["{]|.*\.msi"?$)') { continue }
+            if ($token -notmatch '^/i(?:$|["{]|.*\.msi"?$)') { continue }
             $target = $token.Substring(2)
             if (-not $target -and $i + 1 -lt $tokens.Count) { $target = [string]$tokens[$i + 1].Text }
             if ($target.StartsWith('"') -and $target.EndsWith('"') -and $target.Length -ge 2) {
                 $target = $target.Substring(1, $target.Length - 2)
             }
             if ($target -notmatch '^\{[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\}$' -and
-                ($target -notmatch '(?i)\.msi$' -or $target -match '["<>|]' -or $target.StartsWith('/'))) {
+                ($target -notmatch '\.msi$' -or $target -match '["<>|]' -or $target.StartsWith('/'))) {
                 $result.Error = 'MSI /I 参数必须指向产品代码或 .msi 文件，已拒绝执行'
                 return $result
             }

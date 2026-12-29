@@ -27,7 +27,7 @@ function Add-WinstLedgerEntryFromScan {
         # 本机并存的低版本：供「已装软件」提醒用户清理旧版本
         oldVersions      = @(Merge-WinstScanOldVersions -Info $Info -CurrentVersion ([string]$Info['Version']))
         # 卸载操作快照：repair 重建时按当前生效清单写入
-        uninstall        = $(if ($app -and [string]$Info['Managed'] -eq 'winst') { Get-WinstUninstallSnapshotFromPlan -Plan $app } else { ConvertTo-WinstUninstallSnapshot -Block $null })
+        uninstall        = $(if ($app -and [string]$Info['Managed'] -eq 'winst') { Get-WinstUninstallSnapshotFromPlan -Plan $app } else { ConvertTo-WinstUninstallSnapshot })
     })
     $Counters.Added++
     $Counters.Changed = $true

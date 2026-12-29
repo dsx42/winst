@@ -45,7 +45,7 @@ function Confirm-WinstSingleInstance {
         return $result
     }
 
-    $result.LockPath = [string](Get-EntryString -Entry $lock -Key 'Path')
+    $result.LockPath = Get-EntryString -Entry $lock -Key 'Path'
     if ($lock['Ok']) {
         $result.Allowed = $true
         return $result

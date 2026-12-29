@@ -7,7 +7,7 @@ function Write-WinstUpdateExitCode {
     .OUTPUTS
         原样返回 $Result（已填 Ok / ExitCode）
     #>
-    param([hashtable]$Result, [switch]$Check, [switch]$Quiet, $Explicit = @(), [int]$InstalledTargets = 0, [int]$DownloadOnlySkipped = 0)
+    param([hashtable]$Result, [switch]$Check, [switch]$Quiet, $Explicit = @(), [int]$InstalledTargets, [int]$DownloadOnlySkipped)
 
     # -Quiet 表示调用方（如菜单「检查更新」）会自己渲染结果与统计：这里一并不打印，
     # 否则同一屏会出现两份口径不同的统计（一份含「已是最新 / 未安装」，一份只讲「可以更新」）。

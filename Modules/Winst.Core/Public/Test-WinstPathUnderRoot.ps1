@@ -24,8 +24,8 @@ function Test-WinstPathUnderRoot {
 
     if (-not $Path -or -not $Root) { return $false }
     try {
-        $fullPath = [IO.Path]::GetFullPath((ConvertTo-WinstPlainDevicePath -Path ([string]$Path)))
-        $fullRoot = [IO.Path]::GetFullPath((ConvertTo-WinstPlainDevicePath -Path ([string]$Root)))
+        $fullPath = [IO.Path]::GetFullPath((ConvertTo-WinstPlainDevicePath -Path $Path))
+        $fullRoot = [IO.Path]::GetFullPath((ConvertTo-WinstPlainDevicePath -Path $Root))
     } catch {
         return $false
     }

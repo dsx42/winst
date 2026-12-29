@@ -15,7 +15,7 @@ function Resolve-WinstActualInstallDir {
     $result = @{ Dir = ''; FromRegistry = $false }
 
     # 应用包（msixbundle）安装：安装位置取系统应用包记录里的 InstallLocation（这类软件不在注册表卸载项里）
-    $detect = Get-EntryValue -Entry $Plan -Key 'detect' -Default $null
+    $detect = Get-EntryValue -Entry $Plan -Key 'detect'
     if ((Get-EntryString -Entry $detect -Key 'method').Trim().ToLowerInvariant() -eq 'appx') {
         $package = Get-WinstAppxPackageBest -NameRule (Get-EntryString -Entry $detect -Key 'name')
         if ($package) {

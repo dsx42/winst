@@ -24,6 +24,7 @@ function Resolve-WinstInstallDecision {
         [switch]$Force,
         [switch]$DryRun,
         [switch]$Offline,
+        [switch]$Prepare,
         [string]$PlanFreshState,
         [int]$CompanionDownloadCount,
         [switch]$CompanionsOnly,
@@ -41,7 +42,7 @@ function Resolve-WinstInstallDecision {
     }
 
     $detect = Get-WinstDetectedVersion -Context $Context -Plan $Plan -InstallDir $InstallDir
-    $detectMethod = Get-EntryString -Entry (Get-EntryValue -Entry $Plan -Key 'detect' -Default $null) -Key 'method'
+    $detectMethod = Get-EntryString -Entry (Get-EntryValue -Entry $Plan -Key 'detect') -Key 'method'
     if ($detect.Ok) { $detected = [string]$detect.Version }
     elseif ($Ledger -and @('registry', 'appx') -contains $detectMethod -and $detect.QuerySucceeded -and $detect.Found) {
         $ledgerVersion = Get-EntryString -Entry $Ledger -Key 'version'
@@ -73,14 +74,14 @@ function Resolve-WinstInstallDecision {
         # 版本一致：跳过安装，由用户决定是否强制重装
         if ($hasTarget -and $cmp -eq 0 -and -not $Force) {
             $recordDir = $InstallDir
-            if ($Type -eq 'installer') {
+            if (-not $Prepare -and $Type -eq 'installer') {
                 $recordDir = Get-EntryString -Entry $detect -Key 'Location'
                 if (-not $recordDir) { $recordDir = (Resolve-WinstActualInstallDir -Plan $Plan -AssumedDir $InstallDir).Dir }
                 if ($Ledger) {
                     Sync-WinstInstallerDecisionPath -Context $Context -Plan $Plan -Id $Id -Ledger $Ledger -Quiet:$Quiet -ProbedDir $recordDir
                 }
             }
-            if (-not $Ledger) {
+            if (-not $Prepare -and -not $Ledger) {
                 Register-WinstExternalInstallRecord -Context $Context -Plan $Plan -Type $Type -InstallDir $recordDir `
                     -Id $Id -Version $detected -SourceName $SourceName -OldVersions @($detect.OldVersions) -LocationKnown
             }

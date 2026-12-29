@@ -9,7 +9,7 @@ function Write-WinstInstallTargetResult {
         这里补一句兜底说明，避免界面上只看到「失败 1」却没有任何线索。
 
     #>
-    param($Install, [bool]$SkipReasonShown)
+    param($Install, [bool]$SkipReasonShown, [string]$Id)
 
     if ($Install.Cancelled) {
         Write-Host ('  已取消: {0}' -f $Install.Message) -ForegroundColor DarkGray
@@ -25,6 +25,7 @@ function Write-WinstInstallTargetResult {
         $reason = [string]$Install.Error
         if (-not $reason) { $reason = [string]$Install.Message }
         if (-not $reason) { $reason = '安装流程没有给出原因（可用 --verbose 重试以取得更多信息）' }
+        if ($Id) { $reason = ('{0}：{1}' -f $Id, $reason) }
         Write-Host ('  失败: {0}' -f $reason) -ForegroundColor Red
     }
 }

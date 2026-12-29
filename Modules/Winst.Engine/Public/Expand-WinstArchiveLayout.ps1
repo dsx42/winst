@@ -23,7 +23,7 @@ function Expand-WinstArchiveLayout {
         [Parameter(Mandatory = $true)][string]$DestDir,
         $StripTopDir,
         [string[]]$ExtractFiles = @(),
-        [string]$SevenZipPath = '',
+        [string]$SevenZipPath,
         [switch]$Quiet
     )
 
@@ -47,7 +47,7 @@ function Expand-WinstArchiveLayout {
             $root = $result.TempRoot
             $remainder = [string]$StripTopDir
             for ($level = 1; $level -le 8; $level++) {
-                $safe = Resolve-WinstArchivePath -Root $root -Child $remainder -Label '软件源里的解压路径' -StopAtArchive
+                $safe = Resolve-WinstArchivePath -Root $root -Child $remainder -StopAtArchive
                 if (-not $safe.Ok) { throw $safe.Error }
                 if (-not $safe.ArchivePath) { $resolved = [string]$safe.Path; break }
 

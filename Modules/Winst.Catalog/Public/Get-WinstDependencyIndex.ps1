@@ -11,14 +11,15 @@ function Get-WinstDependencyIndex {
     .OUTPUTS
         @{ Deps = <ordinal 字典: id → @(依赖 id)>; Rows = <ordinal 字典: id → 软件清单行> }
     #>
-    param([Parameter(Mandatory = $true)][hashtable]$Context, $BundleCacheIndex = $null)
+    param([Parameter(Mandatory = $true)][hashtable]$Context, $BundleCacheIndex)
 
     $bundleIndex = Get-EntryValue -Entry $Context -Key 'BundleDependencyIndex'
     if ($null -ne $bundleIndex) { return $bundleIndex }
 
     $isBundle = $null -ne $BundleCacheIndex
-    if (-not $isBundle -and $null -ne (Get-WinstState -Name WinstDependencyIndex)) {
-        return (Get-WinstState -Name WinstDependencyIndex)
+    if (-not $isBundle) {
+        $cached = Get-WinstState -Name WinstDependencyIndex
+        if ($null -ne $cached) { return $cached }
     }
 
     $deps = New-WinstOrdinalDictionary

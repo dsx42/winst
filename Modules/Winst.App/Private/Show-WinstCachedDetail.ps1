@@ -28,8 +28,9 @@ function Show-WinstCachedDetail {
     Write-WinstCacheFileList -Item $Item
 
     # 本机是否已安装 + 已装版本（仅下载类型没有「安装」这一步）
+    $isDownload = [string]$Item['Type'] -eq 'download'
     Write-Host '    本机安装 : ' -NoNewline -ForegroundColor Gray
-    if ([string]$Item['Type'] -eq 'download') {
+    if ($isDownload) {
         Write-Host '不适用（这类软件只下载软件包，不安装到电脑）' -ForegroundColor DarkGray
     } elseif (-not [bool]$Item['Installed']) {
         Write-Host '未安装' -ForegroundColor DarkGray
@@ -46,8 +47,7 @@ function Show-WinstCachedDetail {
     }
 
     # 安装包能否更新（缓存里的版本 vs 软件源里最高可用版本）；仅下载类型叫「软件包」
-    $packageLabel = '安装包   : '
-    if ([string]$Item['Type'] -eq 'download') { $packageLabel = '软件包   : ' }
+    $packageLabel = if ($isDownload) { '软件包   : ' } else { '安装包   : ' }
     Write-Host ('    ' + $packageLabel) -NoNewline -ForegroundColor Gray
     $packageConclusion = Get-WinstVersionConclusion -Item $Item -Kind 'package'
     Write-Host ([string]$packageConclusion['Text']) -ForegroundColor ([string]$packageConclusion['Color'])

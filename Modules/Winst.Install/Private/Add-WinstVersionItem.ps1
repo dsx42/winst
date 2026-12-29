@@ -24,7 +24,7 @@ function Add-WinstVersionItem {
         [Parameter(Mandatory = $true)][hashtable]$Result,
         [string]$Version,
         [string]$Detail,
-        [string]$RecordKey = '',
+        [string]$RecordKey,
         [string]$GroupKey
     )
 

@@ -6,7 +6,7 @@ function Invoke-BundleInstall {
         菜单「一键安装」：按安装清单批量安装。
     .DESCRIPTION
         输入安装清单的编号，确认后开始安装。
-        安装复用 `Invoke-WinstInstallTarget`（含「已装同版本跳过、强制重装询问、缓存命中不重复下载、
+        安装复用 `Invoke-WinstInstallBatch`（含「已装同版本跳过、强制重装询问、缓存命中不重复下载、
         更新方式取设置」，与「安装软件」完全同一套决策），清单确认过一次后执行时不逐个询问。
         清单固定版本与可用版本不一致或可用版本未知时，提示用户选择继续或跳过。离线时核对缓存包。
     #>
@@ -50,7 +50,8 @@ function Invoke-BundleInstall {
     Write-Host ('  安装清单: {0}' -f [string]$picked.Path) -ForegroundColor Gray
     Show-WinstListContent -Context $Context -Items $loaded.Items -StateRead $loaded.Lookup.StateRead
 
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $options = Get-WinstState -Name WinstOptions
+    $yes = $options -and $options.Yes
     if (-not $yes) {
         if (-not (Read-WinstConfirm -Prompt '  确认按这份清单逐个安装？(y/N)' -Default 'n')) {
             Write-Host '  已取消。' -ForegroundColor DarkGray
@@ -58,9 +59,8 @@ function Invoke-BundleInstall {
         }
     }
 
-    $pinAuto = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
     $stats = Invoke-WinstBundleInstallRun -Context $Context -Items @($loaded.Items) -InstallYes `
-        -PinAutoContinue:$pinAuto -Presentation Menu
+        -PinAutoContinue:$yes -Presentation Menu
     Write-Host ''
     Write-WinstBundleInstallSummary -Stats $stats
 }

@@ -16,14 +16,14 @@ function New-MatchRule {
 
     if (Test-RegexRuleText -Rule $text) {
         $result.Pattern = Get-RegexRuleText -Rule $text
-    } elseif ($text.TrimStart() -match '^(?i)preset:') {
+    } elseif ($text.TrimStart() -match '^preset:') {
         $preset = $text.Substring($text.IndexOf(':') + 1).Trim()
         if ($preset -ine 'stable') {
             $result.Error = ('不认识的预置匹配规则「{0}」；可用 stable' -f $preset)
             return $result
         }
         $result.Pattern = '\A\s*[vV]?[0-9]+(?:\.[0-9]+){1,3}\s*\z'
-    } elseif ($text.TrimStart() -match '^(?i)product:') {
+    } elseif ($text.TrimStart() -match '^product:') {
         # 产品别名按字面量编译，只允许完整名称及可选的数字版本后缀，避免命中名称相近的其它产品。
         $names = @()
         $body = $text.Substring($text.IndexOf(':') + 1)

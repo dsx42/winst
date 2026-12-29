@@ -16,7 +16,7 @@ function Test-WinstManifestUrlOrNote {
         [hashtable]$Context,
         [string]$Url,
         [bool]$Skip,
-        [hashtable]$Headers = $null,
+        [hashtable]$Headers,
         [Parameter(Mandatory = $true)][string]$MissingError
     )
 

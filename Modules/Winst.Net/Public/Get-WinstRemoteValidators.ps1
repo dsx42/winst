@@ -20,9 +20,12 @@ function Get-WinstRemoteValidators {
 
     $result = @{ Ok = $false; ETag = ''; LastModified = ''; Size = $null; Headers = @{}; Error = '' }
 
+    if ($Uri -notmatch '^https?://') {
+        $result.Error = '只有 HTTP(S) 地址支持 HEAD 校验'
+        return $result
+    }
     $attempts = @(Get-WinstProxyAttempts -Context $Context)
-    $requestHeaders = $Headers
-    if (-not $requestHeaders -or -not $requestHeaders.Count) { $requestHeaders = Get-WinstBrowserHeaders }
+    $requestHeaders = Get-WinstBrowserHeaders -Uri $Uri -Headers $Headers
     $requestKey = Get-WinstHttpCacheKey -Uri $Uri -Headers $requestHeaders -Method 'Head'
     $cacheKey = 'validators|' + (Get-WinstHeadCacheKey -RequestKey $requestKey -ProxyAttempts $attempts)
     $cached = Get-WinstHttpCacheEntry -Key $cacheKey
@@ -47,7 +50,8 @@ function Get-WinstRemoteValidators {
     }
 
     if (-not $result.Ok) { $result.Error = $lastError }
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.Verbose) {
         $note = '失败：' + $result.Error
         if ($result.Ok) {
             $etagText = '无'

@@ -20,7 +20,8 @@ function Read-WinstJsonFileCached {
         return $result
     }
 
-    $cached = (Get-WinstState -Name WinstJsonCache)[$Path]
+    $cache = Get-WinstState -Name WinstJsonCache
+    $cached = $cache[$Path]
     if ($cached -and ([string]$cached['Stamp'] -eq $stamp)) {
         $result.Ok = $true
         $result.Value = $cached['Value']
@@ -37,7 +38,7 @@ function Read-WinstJsonFileCached {
     }
 
     if (-not $raw -or -not $raw.Trim()) {
-        (Get-WinstState -Name WinstJsonCache)[$Path] = @{ Stamp = $stamp; Value = $null; Empty = $true }
+        $cache[$Path] = @{ Stamp = $stamp; Value = $null; Empty = $true }
         $result.Empty = $true
         $result.Ok = $true
         return $result
@@ -51,7 +52,7 @@ function Read-WinstJsonFileCached {
         return $result
     }
 
-    (Get-WinstState -Name WinstJsonCache)[$Path] = @{ Stamp = $stamp; Value = $obj; Empty = $false }
+    $cache[$Path] = @{ Stamp = $stamp; Value = $obj; Empty = $false }
     $result.Ok = $true
     $result.Value = $obj
     return $result

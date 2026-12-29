@@ -28,7 +28,7 @@ function Get-WinstDownloadCandidate {
                             $candidate['Restart'] = $true
                             throw '原任务直链已变化，缺少来源摘要，需重新下载'
                         }
-                        if (-not (Get-EntryBool $Record 'rejected') -and $task.status -in @(0,1,2,4,5)) {
+                        if ($task.status -in @(0,1,2,4,5)) {
                             $candidate['ResumeUrl'] = [string]$task.url
                         }
                     }

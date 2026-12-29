@@ -14,7 +14,7 @@ function Expand-ReleaseTagPlaceholder {
     if (-not [regex]::IsMatch($Text, '\{tag\}')) { return $Text }
 
     $replacement = ''
-    if ($Tag) { $replacement = [Uri]::EscapeDataString([string]$Tag) }
+    if ($Tag) { $replacement = [Uri]::EscapeDataString($Tag) }
     $replacement = $replacement.Replace('$', '$$')
     return [regex]::Replace($Text, '\{tag\}', $replacement)
 }

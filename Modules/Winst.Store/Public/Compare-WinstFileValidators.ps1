@@ -21,7 +21,7 @@ function Compare-WinstFileValidators {
             $result.Changed = $true
         }
     }
-    $remoteSize = Get-EntryValue -Entry $Validators -Key 'Size' -Default $null
+    $remoteSize = Get-EntryValue -Entry $Validators -Key 'Size'
     if ($Criteria -contains 'size' -and $null -ne $remoteSize -and $null -ne $LocalSize) {
         $result.Compared++
         $result.Baseline = $true

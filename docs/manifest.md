@@ -94,7 +94,7 @@
 | 来源 | 名称 | 位置 | 配置 |
 |---|---|---|---|
 | 本地清单 | `local` | 脚本同目录 `manifest.json`、脚本同目录 `manifests\*.json`、`<pkgDir>\manifests\*.json` | 不需要，自动识别 |
-| 内置源 | `dsx42/winst-manifest` | 独立的清单仓库，固定 `raw.githubusercontent.com` 地址，该仓库没有 release | 自动就位，不可删除 |
+| 内置源 | `dsx42/winst-manifest` | 通过固定的 `raw.githubusercontent.com` 地址分发 `manifest.json`，仓库没有 release。软件包来自条目声明的地址 | 自动就位，不可删除 |
 | 自定义源 | `用户名/仓库` | `manifest add` 添加，列表存在 `<pkgDir>\manifests\sources.json` | 需显式添加 |
 
 - 上表的本地文件按列出的路径顺序合并，目录内按文件名排序，排除 `*.meta.json` 和 `sources.json`。同一 id 区分大小写，重复时保留最先读到的定义并提示。增删文件后需重新启动 winst 以更新文件列表。
@@ -420,7 +420,9 @@
 
 浏览器抓取与点击取址各自使用一次整体截止时间，覆盖启动、协议命令、页面等待、点击、读取和代理尝试；耗尽后停止后续点击并清理会话。导航错误、禁止下载设置失败、无法取得退出码或非零退出均不采纳页面内容。临时目录只有在重新查询确认对应浏览器进程已退出后才删除，清理失败时保留目录。页面来源解析成功时，清理失败的原因记入解析备注。解析也失败时，清理原因附在解析错误之后。
 
-自动使用无头浏览器取址时，winst 为各文件分别取得下载请求所需的 Cookie、Referer 和 User-Agent，然后关闭浏览器。页面凭据仅保留在当前 winst 进程内。下载中断后，当前文件的实际地址带查询参数时会重新解析页面，仅下载页地址带查询参数时沿用当前文件地址。手动粘贴直链的主包不使用这些凭据。
+普通 HTTP 抓页、文件探测和 HEAD 校验按目标协议使用 Windows 默认浏览器的近似 User-Agent，优先沿用已有的浏览器会话请求头。winst 根据 Chrome、Edge 或 Firefox 的本机产品主版本生成该标识。无法识别浏览器或读取版本时，会说明原因并使用 winst 自身标识。浏览器扩展、自定义设置和个别站点覆盖可能使实际标识不同。
+
+无头抓页或自动点击使用实际启动的 Edge 版本。winst 为各文件分别取得下载请求所需的 Cookie、Referer 和 User-Agent，然后关闭浏览器。页面凭据仅保留在当前 winst 进程内。下载中断后，当前文件的实际地址带查询参数时会重新解析页面，仅下载页地址带查询参数时沿用当前文件地址。手动粘贴直链的主包不使用这些凭据。
 
 取址方式 `link` 与 `click` **二选一**（同时写会报错）：
 
@@ -452,7 +454,7 @@
 
 `source.pageUrl` 必填。只下载主包且无需指定文件属性时，可省略 `files`。主包地址由页面提取，`files[0]` 不能写 `url`，可写 `file`、`name`、`checksum` 等属性。主包 `dest` 忽略并提示。第 2 项起为附件，须写完整的 `url`，可带 `{version}`。省略 `dest` 且不解压的附件只保存在缓存中。`skipExistsCheck` 默认 `false`，控制自动取址后的主包地址探测。
 
-主包使用 `files[0].checksum.format: "page"` 时，默认按文件名在页面条目内就近提取摘要，条目边界与 `digest` 相同。若摘要只在点击后的文案或弹层里出现，可搭配 `click` 或 `thenClick` 声明 `source.files[0].checksum.click`，步骤写法与 `click` 相同。取址成功后，浏览器在同一无头会话中执行 `checksum.click`，从可见文本中读取唯一的 32 / 40 / 64 / 128 位十六进制摘要。摘要尚未出现或暂时不唯一时会限时重试。版本和就近摘要取自额外点击前的页面快照。校验优先采用就近提取的摘要，提取失败时采用点击取得的摘要。两种方式都未取得可用摘要时，报无法提取校验值。
+主包声明 `files[0].checksum.format: "page"` 时，默认按文件名在页面条目内就近提取摘要，条目边界与 `digest` 相同。摘要只在点击后的文案或弹层中出现时，见[点击取址和读取摘要](#点击取址和读取摘要)。
 
 #### 下载时手动粘贴直链
 
@@ -474,7 +476,7 @@
 }
 ```
 
-- `fetchWith` 只控制列表页，默认使用 HTTP 请求。刷新清单不会打开中转页。需要用户提供主包直链时，winst 在默认浏览器中打开中转页，用户将直链粘贴到原终端。附件仍按各自的声明下载。使用 `--yes`、静默取包或重定向输入时无法提示粘贴，建议先在终端执行 `winst download <id>`。详见[在终端粘贴下载直链](cli.md#在终端粘贴下载直链)。
+- `fetchWith` 只控制列表页，默认使用 HTTP 请求。刷新清单不会打开中转页。需要用户提供主包直链时，winst 在默认浏览器中打开中转页，用户将直链粘贴到原终端。附件仍按各自的声明下载。安装、更新、仅下载和联网制作完整套件都会在本批首个包下载或续传前集中收集所缺直链。`--yes` 仍允许粘贴。使用 `--no-prompt`、重定向输入或没有可读交互终端时，缺少直链的项目会失败。主包预检、传输、重试和本批续传按中转页协议固定使用同一 User-Agent，不读取默认浏览器的 Cookie。详见[在终端粘贴下载直链](cli.md#在终端粘贴下载直链)。
 - 对每条候选链接，winst 从 URL 路径末尾提取文件名。查询串不含 `&`、`=` 或 `;` 时，也会将它解码一次作为候选名称，如 `/drive?example.iso`。名称必须是安全的单层文件名，并符合已声明的 `files[0].file`。有查询串且未写文件规则时，只考虑带扩展名的名称。跳过无法唯一确定名称的链接，按原顺序选第一个有效链接，全部跳过时才报错。
 - `files[0].name` 只决定本地保存名。检查直链响应中的文件名、在列表页或外部校验文件中按名称查找摘要时，均使用源文件名。响应未提供明确文件名时仍可继续，建议声明摘要以校验内容。
 - `version.from: "url"` 使用选中的中转页地址。`checksum.format: "page"` 按源文件名在列表页就近提取摘要，同一条目列出多种算法时优先采用 SHA-256。也可使用固定的 `checksum.value` 或独立的绝对 HTTP(S) `checksum.file`。解析时还没有主包直链，因此主包不能使用 `checksum.header`、相对的 `checksum.file` 或 `{urlQuery:参数名}`。这些约束同样适用于兼容字段 `hashHeader` 和 `hashFile`。
@@ -482,7 +484,11 @@
 
 #### 点击取址和读取摘要
 
-飞牛 fnOS 示例（下载点「直接下载」，摘要在「MD5」控件弹出的文案里）：
+使用 `source.click` 或 `source.thenClick` 取址时，可在 `source.files[0].checksum.click` 中按相同的步骤格式声明额外点击。取址成功后，浏览器在同一无头会话中点击并从可见文本读取唯一的 32 / 40 / 64 / 128 位十六进制摘要。摘要尚未出现或暂时不唯一时会限时重试。
+
+版本和就近摘要取自额外点击前的页面快照。校验优先使用就近摘要，取不到时才使用点击结果。两种方式均未取得可用摘要时报错。
+
+飞牛 fnOS 下载时点击「直接下载」，摘要显示在「MD5」控件弹出的文案中。
 
 ```json
 {
@@ -520,7 +526,7 @@ files:
 | `follow` | 不跟随 | 可选对象，先从初始响应选择唯一索引项并读取下一接口；只接受下表列出的字段，所有字段值必须为字符串，不接受数组、JSON `null` 或嵌套 `follow` |
 | `itemsKey` | 整个响应 | 发布对象或发布数组所在字段；相对于跟随后接口的响应，未声明 `follow` 时相对于初始响应；单对象作为一个候选 |
 | `version.key` | 空 | 字符串，字段路径相对于父发布对象。路径须指向单个版本标量，指向映射或序列会报错。例如响应为嵌套映射时可写 `version.number`。非空的 `version.filter` / `version.sort` 均要求它非空。未配置时按 `version.between` / `version.kind` 从最终主包 URL 识别版本 |
-| `version.filter` | 不过滤 | 字符串，非空时对 `version.key` 取出的原始完整字符串应用[通用匹配规则](#通用匹配规则)，匹配前不去空白、不提取或规范化版本；必须配合非空 `version.key` |
+| `version.filter` | 不过滤 | 字符串，非空时要求非空 `version.key`，按下方规则过滤父发布 |
 | `version.sort` | 保留接口顺序 | 字符串，非空时只接受 `semver`，按版本比较规则选择最高版本的父发布，最高版本并列时报歧义；必须配合非空 `version.key`。排序接受去掉首尾空白后的完整单行版本形状，不执行严格 SemVer 格式校验 |
 | `version.between` | 空 | 未声明 `version.key` 时，从最终主包 URL 按标记截取版本；与 `version.kind` 同写时先截取，再按识别器提取 |
 | `version.kind` | 空 | 未声明 `version.key` 时，从最终主包 URL 或 `version.between` 截取后的文本按识别器取版本，取值见「版本标识器」 |
@@ -545,7 +551,11 @@ files:
 
 所有字段路径支持点分嵌套与数字数组下标，例如 `products.0.url`。键名自身含点时用单引号包住该段：对象的单个键 `releases.json` 应写为 `"'releases.json'"`，嵌套文件名可写为 `files.'x.zip'.url`。本写法不支持数组条件表达式或通配查询。
 
-`version.key`、`version.filter`、`version.sort` 和主包 `itemsKey` 配置值的首尾空白会去掉，空字符串按未配置处理；`checksum.fileMatch` 声明时须为非空字符串；声明时必须为字符串，不能写数字、数组、对象或 JSON `null`。`follow` 的所有字段也必须为字符串，其中所选地址字段 `apiUrl` 或 `urlKey` 不能为空。
+#### 版本过滤与主包选择
+
+JSON / YAML 接口与 [`direct` / `page` 的独立版本地址](#独立版本地址direct--page) 共用以下规则。`version.key`、`version.filter`、`version.sort` 声明时必须为字符串，不接受数字、数组、对象或 JSON `null`。配置值去首尾空白，空的过滤或排序规则视为未配置。`version.filter` 对 `version.key` 取出的原始完整字符串应用[通用匹配规则](#通用匹配规则)，匹配前不去空白、不提取或规范化版本。
+
+JSON / YAML 接口的空 `version.key` 按未配置处理。主包 `itemsKey` 也须为字符串，去首尾空白后为空视为未配置。`follow` 各字段必须为字符串，选用的 `apiUrl` 或 `urlKey` 不能为空。
 
 主包 `files[0]` 的选择与版本归属：
 
@@ -556,8 +566,8 @@ files:
 - 配置非空主包 `itemsKey` 时必须先确定唯一父发布，再要求 `match` / `file` 恰好匹配一个子文件；没有排序且父发布不唯一，或子文件多匹配，均报歧义。
 - `match` 是字段路径到期望文本的对象。各字段值与期望文本都去掉首尾空白后做完整比较，忽略大小写。所有条件都要满足。`match` 不支持通配或正则，`file` 使用[通用匹配规则](#通用匹配规则)。
 - 版本优先取父发布的 `version.key`；未写它时，从最终主包 URL 先按 `version.between` 截取，再按 `version.kind` 识别，完全未声明版本规则时可保留未知版本；声明规则但识别失败时报错，不能用固定版本兜底。
-- `checksum.key` / `checksum.fileKey` 只在主包读取；`checksum.key` 定位文件摘要，可用 `checksum.encoding` 指定编码。`checksum.fileKey` 定位校验文件的地址，可用 `checksum.format` 指定文件格式。第 2 项起的配套文件必须填写完整地址 `url`，不能使用 `urlKey` 或 `itemsKey`。
-- `checksum.fileMatch` 只支持 `json` / `yaml` 主包，非空时必须配合非空 `files[0].itemsKey`，并与非空 `checksum.file` / `checksum.fileKey` 互斥。它在选中父发布的同一子文件集合中，用主包的 `urlKey` 读取每个子文件的地址，再按完整地址或文件名应用通用匹配规则；必须恰好匹配一个校验文件，缺少匹配或匹配多个都报错；匹配出的地址必须为绝对 HTTP(S) 地址，否则报错。主包的 `match` / `file` 条件不参与校验文件筛选。
+- `checksum.key` 和 `checksum.fileKey` 仅用于主包，前者读取摘要，后者读取校验文件地址。配套文件须写完整 `url`，不能使用 `urlKey` 或 `itemsKey`。
+- 要在同一子文件集合中选取校验文件，使用 [`checksum.fileMatch`](#同级校验文件)。
 - `checksum.fileMatch` 取得的校验文件地址可配 `checksum.format`，默认 `sha256sums`；新 `checksum` 对象只选一种摘要来源，不能同时填写 `key` 与 `fileMatch`。接口只提供校验文件链接时，取得摘要需要额外 GET 校验文件。
 
 启用版本过滤或排序时，缺少版本字段、版本为 `null` 或空字符串的候选会被排除，排除后没有候选才报错；其余候选参与原文过滤与版本比较。没有启用过滤或排序但配置了非空 `source.version.key` 时，选中的发布缺少该字段或字段为空仍会报错。请求失败、响应不符合指定格式、集合字段缺失、排序版本不是完整单行版本形状、跟随地址非法或候选歧义，也会使条目解析失败并指出步骤或字段。详情响应只用来读取发布及其文件。请求使用现有 HTTP 代理和进程内缓存。
@@ -651,14 +661,16 @@ XML 源使用普通字段路径定位元素和属性，再用 `match` 筛选记�
 | source 字段 | 默认 | 约束 |
 |---|---|---|
 | `apiUrl` | 无 | 必填字符串，读取 XML 文档的固定绝对 HTTP(S) 地址；不支持 `{version}` / `{versionMajor}` / `{versionMinor}` / `{tag}` 占位符 |
-| `itemsKey` | 无 | 与 `itemsXPath` 必须二选一；从 XML 根元素出发，按普通字段路径读取父记录候选，再按 `match` 筛选；结果必须唯一 |
+| `itemsKey` | 无 | 从 XML 根元素出发，按普通字段路径读取父记录候选，再按 `match` 筛选；结果必须唯一 |
 | `match` | 不过滤 | 对象，键为候选父记录中的普通字段路径，值为期望字符串；只配合 `itemsKey` 使用，所有条件都必须满足 |
-| `version.key` | 无 | 与 `version.xpath` 必须二选一；相对于选中的父记录，写非空字段路径字符串，或非空字符串数组；数组中每个路径必须读取到唯一非空文本，再用 `.` 连接 |
-| `itemsXPath` | 无 | 高级写法，相对于 XML 文档选择唯一父记录；与非空 `itemsKey` 互斥，不能搭配 `source.match` |
-| `version.xpath` | 无 | 高级写法，相对于父记录读取完整版本；与 `version.key` 互斥，可写节点路径或返回字符串的 XPath 表达式 |
+| `version.key` | 无 | 相对于选中的父记录，写非空字段路径字符串，或非空字符串数组；数组中每个路径必须读取到唯一非空文本，再用 `.` 连接 |
+| `itemsXPath` | 无 | 高级写法，相对于 XML 文档选择唯一父记录 |
+| `version.xpath` | 无 | 高级写法，相对于父记录读取完整版本，可写节点路径或返回字符串的 XPath 表达式 |
 | `baseUrl` | 空 = 未配置 | 解析相对下载地址时必填；非空时必须为末尾带 `/`、无查询串和片段的绝对 HTTP(S) 目录地址；XML 返回绝对 HTTP(S) 地址时直接采用 |
 | `skipExistsCheck` | `false` | 是否跳过最终主包地址的存在性探测，不影响 XML 文档 GET |
-| `files` | 无 | 至少一项；主包必须为含 `urlKey` 或 `urlXPath` 的对象；配套文件还可写字面地址或模板 `url`，支持通用文件属性 |
+| `files` | 无 | 至少一项。主包用字段路径或 XPath 取址，配套文件还可写字面地址或模板 `url`，支持通用文件属性 |
+
+父记录用 `itemsKey` / `itemsXPath` 二选一，版本用 `version.key` / `version.xpath` 二选一。父记录用 `itemsXPath` 时不能配 `source.match`，文件仍可用 `itemsKey` 和 `match` 筛选。不同用途可以分别选择普通路径或 XPath。
 
 普通字段路径用 `.` 逐层读取子元素，不递归搜索；属性必须写成最后一段的 `@属性名`。`source.itemsKey` 从 XML 根元素起算，因此示例不需要在路径中写 `sdk-repository`；`files[].itemsKey` 从选中的父记录起算。元素和属性均按 `LocalName` 匹配，忽略命名空间前缀及默认命名空间，名称区分大小写。同名节点即使属于不同命名空间，也会一起参与匹配，最终仍须满足唯一性要求。
 
@@ -670,11 +682,11 @@ XML 源使用普通字段路径定位元素和属性，再用 `match` 筛选记�
 
 - `files[].itemsKey` 可选，未配置时以父记录本身作为文件记录；配置后按该路径读取文件候选，再按本项 `match` 筛选唯一文件记录。它适用于主包和配套文件。
 - `source.version.key` / `version.xpath` 始终相对于父记录；`files[].urlKey` / `urlXPath` / `checksum.key` / `checksum.xpath` 相对于本项选中的文件记录。示例中的 `revision` 属于父包，`complete` 属于 Windows 归档。
-- 主包的 `urlKey` 与 `urlXPath` 必须二选一，配套文件也可用字面 `url`；`url`、`urlKey`、`urlXPath`、`file` 的定位方式互斥。XML 的 `urlKey` 不能配 `file`；JSON / YAML 主包的 `urlKey` + `file` 组合不受此限制。
-- `checksum.key` 与 `checksum.xpath` 可选，不能同时声明。配置后必须读取到唯一非空的十六进制摘要，长度只接受 32 / 40 / 64 / 128，分别按 MD5 / SHA1 / SHA256 / SHA512 校验。不读取 XML 中的算法属性，也不需要 `checksum.format`。`checksum` 对象只选一种摘要来源，不能与固定值、校验文件或响应头混写。Android 示例的 `checksum` 按摘要长度识别为 SHA1。
+- 主包的 `urlKey` 与 `urlXPath` 必须二选一，配套文件还可改用字面 `url`。XML 同一项的 `url`、`urlKey`、`urlXPath`、`file` 互斥。JSON / YAML 主包仍可组合 `urlKey` 和 `file`。
+- `checksum.key` 和 `checksum.xpath` 均可选且互斥，选用时须读取唯一非空的十六进制摘要。32 / 40 / 64 / 128 位分别对应 MD5 / SHA1 / SHA256 / SHA512。算法由长度决定，不读取 XML 算法属性，无须 `checksum.format`。不能混用固定值、校验文件或响应头。Android 示例按长度识别为 SHA1。
 - XML 返回相对下载地址时按 `baseUrl` 拼接，缺少基址即报错；最终地址必须为绝对 HTTP(S) 地址，本地文件、UNC 路径或其它协议均不接受。配套文件的字面 `url` 也可配 `baseUrl` 写相对地址，版本占位符按本文件版本展开，还可配 `versionListUrl` 独立取版，候选下载地址在展开版本并按 `baseUrl` 补全后探测；`urlKey` / `urlXPath` 文件不能配置 `versionListUrl`。
 
-`apiUrl`、`itemsKey`、`itemsXPath`、`version.xpath`、`baseUrl`、文件项中的 `itemsKey` / `urlKey` / `urlXPath` / `checksum.key` / `checksum.xpath` 声明时必须为字符串；`version.key` 只接受字符串或非空字符串数组，数组每项均须非空字符串。数字、对象和 JSON `null` 不能代替这些字段。配置路径与 XPath 的首尾空白会去掉；必填项为空时报错，可选的文件 `itemsKey` 和 `baseUrl` 为空时按未配置处理。`checksum.key` 和 `checksum.xpath` 用到哪一项，就给它填上对应的非空路径或 XPath。用不到的可以省略。
+`apiUrl`、`itemsKey`、`itemsXPath`、`version.xpath`、`baseUrl` 和文件项中的 `itemsKey`、`urlKey`、`urlXPath`、`checksum.key`、`checksum.xpath` 必须为字符串。`version.key` 可为字符串或非空字符串数组，数组每项须为非空字符串。数字、对象和 JSON `null` 均无效。路径和 XPath 去首尾空白，必填项及选用的摘要路径不能为空。可选的文件 `itemsKey` 和 `baseUrl` 为空时视为未配置。
 
 版本文本去首尾空白与单个 `v` / `V` 前缀后必须为有效完整版本，不接受首尾点或连续点；读取失败时报错。普通路径读取版本的每个字段都要求唯一，避免组合版本时悄悄使用重复字段中的第一项。
 
@@ -689,8 +701,6 @@ XML 源使用普通字段路径定位元素和属性，再用 `match` 筛选记�
 ```
 
 XPath 使用 .NET 的 XPath 1.0 规则，不使用通用匹配规则，也不展开版本占位符。`itemsXPath` 必须返回唯一节点；值表达式返回节点集时必须恰好包含一个节点，返回字符串时直接取值，数字和布尔结果不接受。值会去首尾空白，缺失、空值、多匹配或非法表达式均报错。字符串表达式内部的参数按 XPath 规则取值，不检查每个参数路径是否唯一。未绑定自定义命名空间前缀；需要显式处理命名空间时可用 `local-name()`，例如 `*[local-name()='complete']/*[local-name()='url']`。
-
-普通路径与 XPath 可以按字段组合，但同一用途的两种写法不能同时配置：`itemsKey` / `itemsXPath`、`version.key` / `version.xpath`、`urlKey` / `urlXPath`、`checksum.key` / `checksum.xpath` 分别互斥。使用 `itemsXPath` 时不能再配 `source.match`；文件筛选仍可使用普通 `itemsKey` / `match`。
 
 XML 请求使用现有 HTTP 代理与进程内缓存。XML 格式非法、文档含 DTD 或外部实体、筛选不唯一、字段缺失、版本或摘要无效、地址非法，都会明确报错。主包地址探测的 `404` / `410` 与网络结果未知处理沿用通用规则。
 
@@ -722,12 +732,12 @@ XML 请求使用现有 HTTP 代理与进程内缓存。XML 格式非法、文档
 | `version.url` | 无 | 必填完整版本地址。地址中不能使用 `{version}` / `{versionMajor}` / `{versionMinor}` 占位符 |
 | `version.header` | 无 | `header` 必填；向 `version.url` 发 HEAD，按不区分大小写的响应头名取值 |
 | `version.key` | 无 | `json` / `yaml` 必填字符串。向 `version.url` 发 GET，按 `version.from` 解析响应，按字段路径读取版本。支持点分路径和数组下标，如 `0.version` |
-| `version.filter` | 不过滤 | 仅 `json` / `yaml` 读取；非空字符串时，对版本值的原始完整字符串应用[通用匹配规则](#通用匹配规则)，过滤前不去空白、不提取或规范化版本；必须配合非空 `version.key` |
+| `version.filter` | 不过滤 | 仅 `json` / `yaml`，须配非空 `version.key`，按 [JSON 与 YAML 版本过滤](#版本过滤与主包选择) 匹配原始值 |
 | `version.sort` | 不排序 | 仅 `json` / `yaml` 读取；非空时只接受字符串 `semver`，按版本比较规则选择唯一最高版本；必须配合非空 `version.key` |
 
 YAML 版本路径须定位到单个版本文本，如 `version` 或 `releases.0.version`。JSON 还可以定位到版本值组成的数组。候选先按 `version.filter` 过滤，再按 `version.sort` 排序，最终必须恰好剩下一个版本。多个候选没有配置排序或过滤后仍有多个时会报错，排序的最高版本对应多个候选也会报歧义。排序前要求版本去掉首尾空白后是完整单行版本形状，不执行严格 SemVer 格式校验。
 
-`version.key`、`version.filter` 和 `version.sort` 配置必须为字符串，不能写数字、数组、对象或 JSON `null`；配置值会去首尾空白，空的 `version.filter` / `version.sort` 按未配置处理。过滤作用于接口返回的原始完整版本字符串，之后才去版本首尾空白与单个 `v` / `V` 前缀。启用过滤或排序时，数组内为 `null` 或空字符串的候选会被排除；没有可用候选时明确报错。
+`version.key`、`version.filter` 和 `version.sort` 的类型及配置空白处理见[过滤规则](#版本过滤与主包选择)。独立版本地址在过滤后才去掉版本值的首尾空白和单个 `v` / `V` 前缀。启用过滤或排序时会排除数组中的 `null` 和空字符串，没有可用候选时报错。
 
 请求失败、版本接口响应格式无效、字段或响应头缺失、最终版本为空或无效，以及筛选没有唯一结果时，条目解析失败，不回退其它来源版本。`header` 不能声明 `version.filter` / `version.sort`。独立版本请求使用 HTTP 通道的代理和进程内缓存；page 的 `fetchWith` 仍只控制下载页面抓取。不能声明 `version.kind` / `version.between`。这几种方式直接使用头或字段的完整版本值。`source.version.package` 只允许配合 `version.from: "package"`。
 
@@ -869,7 +879,13 @@ direct / page 的版本文本识别先按 `version.between` 截取，再按 `ver
 
 也可填写 `SHA256SUMS` 这类同目录文件名，格式默认 `sha256sums`。文件名按 URL 编码规则解释；解码后不能是 `.` / `..`，不能含 `/`、`\`、`:`、`?`、`#` 或控制字符，否则解析报错；不支持相对目录路径。非 HTTP(S) 的完整校验地址同样报错。`magnet` 和启用 `thenPasteUrl` 的主包必须填写完整 HTTP(S) 校验地址，后者还禁止使用 `{urlQuery:参数名}`。校验文件不在同目录，或校验接口需要独立查询参数时，应填写完整地址；需要复用下载地址参数时可在完整地址中显式使用 `{urlQuery:参数名}`。文件名补全同样适用于兼容字段 `hashFile`，不适用于接口返回的 `checksum.fileKey` / `checksum.fileMatch` 地址。
 
-固定摘要、响应头和 XML 摘要字段使用十六进制。JSON / YAML 主包的 `checksum.key` 默认为十六进制，填写 `checksum.encoding: "base64"` 可读取标准 Base64。解码后按字节数识别算法，16、20、32、64 字节分别对应 MD5、SHA1、SHA256、SHA512。全部字段及适用位置见下一节。
+固定摘要、响应头和 XML 摘要字段使用十六进制。JSON / YAML 主包的 `checksum.key` 默认为十六进制，填写 `checksum.encoding: "base64"` 可读取标准 Base64。解码后按字节数识别算法，16、20、32、64 字节分别对应 MD5、SHA1、SHA256、SHA512。
+
+### 同级校验文件
+
+`checksum.fileMatch` 仅支持 `json` / `yaml` 主包，必须为去首尾空白后非空的字符串，须配非空 `files[0].itemsKey`。它与 `checksum.file`、`checksum.fileKey` 及其他摘要来源互斥，可配 `checksum.format`，默认 `sha256sums`。
+
+在所选父发布的同一子文件集合中，用主包的 `urlKey` 取地址，按完整地址或文件名应用[通用匹配规则](#通用匹配规则)。主包的 `match` 和 `file` 不参与筛选。必须恰好命中一个校验文件且地址为绝对 HTTP(S) 地址，否则报错。
 
 ### 不同来源怎样选记录
 
@@ -907,7 +923,7 @@ JSON / YAML 和 XML 的 `match` 均去掉字段值和期望文本的首尾空白
 | `checksum.xpath` | 无；选用时须非空 | 仅 `xml`：相对于本项文件记录读取摘要的 XPath，与 `checksum.key` 互斥；结果须唯一非空，必须为 32 / 40 / 64 / 128 位十六进制，分别对应 MD5 / SHA1 / SHA256 / SHA512；不能与其它摘要来源同写 |
 | `checksum.fileKey` | 无；选用时须非空 | 仅 `json` / `yaml` 主包：文件项里校验文件地址的字段名；声明 `itemsKey` 时相对于子文件，字段缺失即报错，可配 `checksum.format` |
 | `checksum.click` | 不额外点击 | 仅 page 主包的 `format: "page"`；条件步骤数组，字段与页面 `click` 相同；必须搭配 `source.click` 或 `source.thenClick`，与兼容的 `source.hashClick` 互斥 |
-| `checksum.fileMatch` | 无；选用时须非空 | 仅 `json` / `yaml` 主包：字符串，去首尾空白后非空时必须配非空 `itemsKey`，与非空 `checksum.file` / `checksum.fileKey` 互斥；在选中父发布的同一子文件集合中，用本项 `urlKey` 取得地址并按完整地址或文件名选择唯一校验文件；无匹配或多匹配报错。可配 `checksum.format`，默认 `sha256sums`；不能与其它摘要来源同写 |
+| `checksum.fileMatch` | 无，选用时须非空 | 仅 `json` / `yaml` 主包，须配非空 `itemsKey`，与 `checksum.file` / `checksum.fileKey` 及其他摘要来源互斥。详见[同级校验文件](#同级校验文件) |
 | `match` | 不过滤 | 对象，按文件项字段路径比较期望文本，所有条件都必须满足，不使用通用匹配规则。JSON / YAML 仅主包可用，去首尾空白后比较，不区分大小写；XML 主包与配套文件均可用，键为普通字段路径、值必须为字符串，去首尾空白后区分大小写比较，缺字段排除候选，多节点报错 |
 | `refresh` | 未声明 | 先按文件自己的版本复用；显式 `auto` 则执行摘要 / HTTP 新鲜度判定，两者不等价，见下方枚举 |
 | `maxAgeHours` | `168` | `ttl` / `auto` 的 TTL 兜底；声明时必须为正整数，非法值报错 |
@@ -935,7 +951,7 @@ JSON / YAML 和 XML 的 `match` 均去掉字段值和期望文本的首尾空白
 | `md5` | 同上，取第一串 32 位十六进制字符 |
 | `digest` | 按完整文件名字段或链接路径中的文件名匹配，在同一文本行或 HTML 条目内取后面最近的摘要；不接受其它文件名的前后缀命中。表格按整行处理，遇到另一安装包文件名停止。长度 32 / 40 / 64 / 128 分别为 MD5 / SHA-1 / SHA-256 / SHA-512；没有摘要或同一文件对应多个不同摘要时报错 |
 | `re:<正则>` | 自定义正则提取，命名组 `h` 或第 1 捕获组 |
-| `page` | 仅适用于 `page` 源的主包。声明 `source.files[0].checksum.click` 时须搭配 `click` 或 `thenClick`。取址成功后按该配置点击并从可见文案读取唯一的 32 / 40 / 64 / 128 位十六进制摘要。校验优先采用按 `digest` 相同条目边界就近提取的摘要，提取失败时采用点击取得的摘要。未声明 `checksum.click` 时只做就近提取。不能与 `checksum.value` 同写 |
+| `page` | 仅 `page` 主包，不能与 `checksum.value` 同写。默认只取就近摘要。搭配 `click` 或 `thenClick` 时可用 [`checksum.click`](#点击取址和读取摘要) 补取唯一的 32 / 40 / 64 / 128 位十六进制摘要，仍优先采用就近结果 |
 
 如果校验文件列出了多个安装包，请按文件名查找。例如，SHA-256 文件中有多项时使用 `sha256sums`。默认按本地保存名匹配，启用 `thenPasteUrl` 的主包按中转页链接中的源文件名匹配。
 
@@ -974,7 +990,7 @@ JSON / YAML 和 XML 的 `match` 均去掉字段值和期望文本的首尾空白
 
 外部校验文件的期望摘要在声明指纹匹配时可复用。显式指定 `checksum`、联网制作完整套件或重新下载软件包时，会重新读取校验文件。无法识别的比较项会使条目解析失败。
 
-安装包下载后，`winst.json` 同时保存远端期望摘要 `expectedHash` 和本地计算摘要 `hashes` / `manifestHashes`。离线时可复用同一软件源下与当前声明指纹匹配的远端期望摘要。已有缓存文件记录缺少来源名或来源名为空白时，按官方源 `dsx42/winst-manifest` 处理。检查安装包时，如果以前用同一种方法算过，winst 会直接使用保存的结果。手动替换了安装包，也要更新或清除它的缓存记录。在线发现不一致则重新下载，离线则保留原文件并报错；缺少匹配的远端期望摘要时需联网补取，离线明确报错。新下载的文件在写入缓存前按声明校验。
+新下载的文件写入缓存前按声明校验。离线使用外部校验文件时，必须有同一来源且声明指纹匹配的期望摘要。缺少期望值或摘要不一致时保留原文件并报错。winst 会复用已登记的实测摘要，手动替换安装包后请更新或清除缓存记录。字段和复用条件见[文件元数据与索引维护](data-files.md#文件元数据与索引维护)。
 
 期望摘要来自清单或缓存索引；同时修改文件与其期望摘要的人仍可伪造一致的结果。未声明校验的包按新鲜度规则处理。详细格式和复用条件见 [缓存索引](data-files.md#winstjson缓存索引)。
 
@@ -1191,7 +1207,7 @@ JSON / YAML 和 XML 的 `match` 均去掉字段值和期望文本的首尾空白
 
 卸载与安装后旧包清理共用这组范围；完整卸载会处理所有匹配包，旧包清理仅移除版本低于本次检出版本的匹配包。包的系列和通道归属由名称规则确定，不能依靠内部版本号大小推断。
 
-调整清单卸载范围后，已有台账仍优先使用原卸载快照。先用 `winst info WindowsAppRuntime --force` 定向重新解析该条目，再运行 `winst repair --offline`，使用现有解析锁扫描而不重新刷新其它软件；扫描来源与台账登记来源一致、系统记录完整查询成功并确认产品身份和版本后，才尝试同步台账快照中的名称规则。已有卸载方式与当前清单不同时保留原规则。应用包还要求解析锁版本与本机检出版本的文本完全一致（包括末尾的 `.0`），否则保留原规则并提示，避免把新版本已展开的名称写入旧版本台账。应在卸载前核对确认页展示的范围。
+调整卸载范围后，已有台账仍优先使用原快照。先运行 `winst info WindowsAppRuntime --force` 定向刷新，再用 `winst repair --offline` 按已有解析锁扫描。只有满足[修复条件](install-flows.md#修复repair)才会同步名称规则。应用包的解析锁版本与本机检出版本须逐字一致，末尾的 `.0` 也不能省略。卸载前请核对确认页上的范围。
 
 卸载方式由 `type`、主包扩展名和 `detect.method` 决定，清单不能直接指定内部方法名。
 
@@ -1265,9 +1281,8 @@ JSON / YAML 和 XML 的 `match` 均去掉字段值和期望文本的首尾空白
 ## 依赖与分组
 
 - `dependencies` 是「安装这个之前需要装什么」，winst 只处理未装 / 可更新的部分，与本体一起确认。本体使用用户已选来源的依赖；每个依赖使用最高可用版本的来源并继续解析该来源的依赖，不合并其它来源的声明
-- 编辑安装清单时记录用户选择，安装时补齐依赖。制作离线套件时，目标清单按传递依赖先于本体的顺序写入
+- 编辑安装清单时记录用户选择，安装时补齐依赖。制作离线套件时，`bundle pack` 收集依赖闭包，按传递依赖先于本体的顺序写入目标清单。
 - 卸载时列出「哪些已安装软件依赖它」，仅提示、不拦截
-- `bundle pack` 会收集依赖闭包
 - `group` 只影响展示顺序与分组标题，不参与版本比较和安装流程
 
 ## winst 内置使用的条目 id

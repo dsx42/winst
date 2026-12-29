@@ -16,6 +16,7 @@ function Get-WinstBrowserFileHeaders {
                 $value = Get-EntryString $extras[$request.Hop] $name
                 if ($value) { $headers[$name] = $value }
             }
+            if (-not $headers['User-Agent']) { $headers['User-Agent'] = $Session.UserAgent }
             return $headers
         }
     }
@@ -48,7 +49,7 @@ function Get-WinstBrowserFileHeaders {
         if ($policy -eq 'unsafe-url' -or ($policy -eq 'no-referrer-when-downgrade' -and -not $downgrade) -or
                 ($sameOrigin -and @('no-referrer', 'origin', 'strict-origin') -notcontains $policy)) {
             $referer = $originUrl.AbsoluteUri
-        } elseif ($policy -eq 'origin' -or $policy -eq 'origin-when-cross-origin' -or
+        } elseif ($policy -in @('origin', 'origin-when-cross-origin') -or
                 (-not $downgrade -and @('no-referrer', 'same-origin') -notcontains $policy)) {
             $referer = $originUrl.GetLeftPart('Authority') + '/'
         }

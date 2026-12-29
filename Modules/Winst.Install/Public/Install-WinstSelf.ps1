@@ -19,7 +19,7 @@ function Install-WinstSelf {
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
         [switch]$ForceUpdate,
-        [string]$FromPath = ''
+        [string]$FromPath
     )
 
     $result = @{
@@ -38,7 +38,8 @@ function Install-WinstSelf {
 
     $exists = Test-Path -LiteralPath $launcherPath -PathType Leaf
 
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.DryRun) {
         $result.Error = '预览模式不会安装 / 更新 winst 自身'
         return $result
     }
@@ -94,7 +95,7 @@ function Install-WinstSelf {
                 $result.Ok = $true
                 return $result
             }
-            if (-not ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline)) {
+            if (-not ($options -and $options.Offline)) {
                 try { $packageLock = Enter-WinstPackageLock -PkgDir $Context.PkgDir -Id $selfId }
                 catch { $result.Error = $_.Exception.Message; return $result }
             }

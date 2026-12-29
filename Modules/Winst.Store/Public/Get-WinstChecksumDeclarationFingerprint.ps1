@@ -20,9 +20,9 @@ function Get-WinstChecksumDeclarationFingerprint {
     $hashFrom = $hashFrom.Trim()
     if (-not $hashFrom) { $hashFrom = 'sha256sums' }
     $payload = @(
-        ([string]$FileName).ToLowerInvariant(),
-        ([string]$FileUrl).Trim(),
-        ([string]$FileVersion).Trim(),
+        $FileName.ToLowerInvariant(),
+        $FileUrl.Trim(),
+        $FileVersion.Trim(),
         $hashFile,
         $hashFrom.ToLowerInvariant()
     ) -join "`n"

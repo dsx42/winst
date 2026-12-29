@@ -17,17 +17,17 @@ function Remove-WinstAppxOutdatedPackages {
     param([hashtable]$Context, $Plan, [switch]$Quiet)
 
     $result = @{ Ok = $true; Error = ''; Removed = @() }
-    $uninstall = Get-EntryValue -Entry $Plan -Key 'uninstall' -Default $null
+    $uninstall = Get-EntryValue -Entry $Plan -Key 'uninstall'
     if ($null -eq $uninstall) { return $result }
     if ((Get-EntryString -Entry $uninstall -Key 'method').Trim().ToLowerInvariant() -ne 'appx') { return $result }
 
-    $detect = Get-WinstDetectedVersion -Context $Context -Plan $Plan -InstallDir ''
+    $detect = Get-WinstDetectedVersion -Context $Context -Plan $Plan
     if (-not ($detect.Ok -and [string]$detect.Version)) { return $result }
     $detectedVersion = [string]$detect.Version
 
-    $rules = Get-EntryValue -Entry $uninstall -Key 'name' -Default $null
+    $rules = Get-EntryValue -Entry $uninstall -Key 'name'
     if ($null -eq $rules) {
-        $rules = Get-EntryValue -Entry (Get-EntryValue -Entry $Plan -Key 'detect' -Default $null) -Key 'name' -Default $null
+        $rules = Get-EntryValue -Entry (Get-EntryValue -Entry $Plan -Key 'detect') -Key 'name'
     }
     $packages = @(Get-WinstAppxPackagesMatching -NameRules $rules)
     if ($packages.Count -eq 0) { return $result }

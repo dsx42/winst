@@ -8,7 +8,7 @@ function Remove-WinstAppliedSystemItems {
     param([hashtable]$Context, $State, [string]$Id, $Targets, [hashtable]$RunState)
 
     $owners = Get-WinstSystemItemOwners -Context $Context -State $State -ExceptId $Id `
-        -Declarations:([bool]($Targets['Env'] -or $Targets['PathItems']))
+        -Declarations:($Targets['Env'] -or $Targets['PathItems'])
     $changes = @{}
     try {
         foreach ($item in @($Targets['Shortcuts'])) {
@@ -32,8 +32,8 @@ function Remove-WinstAppliedSystemItems {
             $scope = Get-EntryString -Entry $item -Key 'scope'
             if ($scope -ne 'Machine') { $scope = 'User' }
 
-            if ($null -eq (Get-EntryValue -Entry $item -Key 'existed' -Default $null) -or
-                ((Get-EntryBool -Entry $item -Key 'existed') -and $null -eq (Get-EntryValue -Entry $item -Key 'previous' -Default $null))) {
+            if ($null -eq (Get-EntryValue -Entry $item -Key 'existed') -or
+                ((Get-EntryBool -Entry $item -Key 'existed') -and $null -eq (Get-EntryValue -Entry $item -Key 'previous'))) {
                 $RunState.Notes += ('环境变量 {0} 缺少安装前的恢复记录，已保留，请按需手动处理' -f $name)
                 continue
             }
@@ -56,7 +56,7 @@ function Remove-WinstAppliedSystemItems {
             }
 
             try {
-                if ([bool](Get-EntryBool -Entry $item -Key 'existed')) {
+                if (Get-EntryBool -Entry $item -Key 'existed') {
                     # 安装前就有这个变量（值被本软件覆盖过）：还原原值，不删用户的设置
                     $previous = Get-EntryString -Entry $item -Key 'previous'
                     Set-WinstEnvironmentVariableEx -Name $name -Value $previous -Scope $scope -Changes $changes

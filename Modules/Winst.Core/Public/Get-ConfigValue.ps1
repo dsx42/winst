@@ -9,7 +9,7 @@ function Get-ConfigValue {
         [hashtable]$Config,
         [Parameter(Mandatory = $true)]
         [string]$Key,
-        $Default = $null
+        $Default
     )
 
     if ($Config -and $Config.ContainsKey($Key)) { return $Config[$Key] }

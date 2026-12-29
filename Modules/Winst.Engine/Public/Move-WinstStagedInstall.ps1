@@ -7,7 +7,7 @@ function Move-WinstStagedInstall {
     .OUTPUTS
         @{ Ok; Error; PreserveStage }
     #>
-    param([string]$StageDir, [string]$InstallDir, [string]$SourceDir = '', [switch]$Clean, [string[]]$Keep = @(), [string]$Id = '', [switch]$Quiet)
+    param([string]$StageDir, [string]$InstallDir, [string]$SourceDir, [switch]$Clean, [string[]]$Keep = @(), [string]$Id, [switch]$Quiet)
 
     $marked = $false
     $pushedLocation = $false

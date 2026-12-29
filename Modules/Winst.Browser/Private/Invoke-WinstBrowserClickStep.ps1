@@ -111,7 +111,8 @@ function Invoke-WinstBrowserClickStep {
         if ($OnlyIfReady -and -not $target.ready) { continue }
         $x = [double]$target.x
         $y = [double]$target.y
-        if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Verbose) {
+        $options = Get-WinstState -Name WinstOptions
+        if ($options -and $options.Verbose) {
             Write-Host ('  [verbose] 点击 <{0}#{1}>「{2}」于 {3},{4}' -f $candidate.tag, $candidate.id, ([string]$candidate.text), [int]$x, [int]$y) -ForegroundColor DarkGray
         }
         $null = Invoke-WinstDevToolsCommand -Session $Session -Method 'Input.dispatchMouseEvent' -Params @{ type = 'mouseMoved'; x = $x; y = $y }

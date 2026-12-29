@@ -39,7 +39,8 @@ function Set-WinstFluxTaskRequest {
                         if ($part.MessageType -ne 'Text') { throw '任务编辑连接已关闭' }
                         $stream.Write($buffer, 0, $part.Count)
                     } until ($part.EndOfMessage)
-                    $reply = [Text.Encoding]::UTF8.GetString($stream.ToArray()) | ConvertFrom-Json -ErrorAction Stop
+                    try { $reply = [Text.Encoding]::UTF8.GetString($stream.ToArray()) | ConvertFrom-Json -ErrorAction Stop }
+                    catch { throw '任务编辑接口响应格式无效' }
                 } finally { $stream.Dispose() }
             } until ((Get-EntryString $reply 'id') -eq [string]$number)
             if ($reply.PSObject.Properties['error']) { throw ('任务编辑接口拒绝 {0}' -f $method) }

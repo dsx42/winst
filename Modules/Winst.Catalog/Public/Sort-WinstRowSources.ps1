@@ -15,7 +15,7 @@ function Sort-WinstRowSources {
         $Row,
         [string]$InstalledVersion,
         [hashtable]$Lookup,
-        [string]$OriginName = ''
+        [string]$OriginName
     )
 
     if (-not $Row) { return $Row }

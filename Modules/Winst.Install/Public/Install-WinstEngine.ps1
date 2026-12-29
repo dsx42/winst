@@ -35,11 +35,12 @@ function Install-WinstEngine {
         return $result
     }
 
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline) {
+    $options = Get-WinstState -Name WinstOptions
+    if ($options -and $options.Offline) {
         $result.Error = ('离线模式下无法自动安装 {0}；请在联网机器上执行 bundle pack，或手动把引擎放到安装目录' -f $Id)
         return $result
     }
-    if ((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun) {
+    if ($options -and $options.DryRun) {
         $result.Error = ('预览模式不会安装 {0}（仅展示将要执行的动作）' -f $Id)
         return $result
     }
@@ -57,27 +58,25 @@ function Install-WinstEngine {
         try { Assert-WinstAppIdentityAvailable -Context $Context -Id $planId }
         catch { $result.Error = $_.Exception.Message; return $result }
     }
-    $downloadBlock = Get-EntryValue -Entry $plan -Key 'download' -Default $null
-    $nameError = Get-WinstDuplicateDownloadNameError -Files @(Get-EntryArray -Entry $downloadBlock -Key 'files')
-    if ($nameError) { $result.Error = $nameError; return $result }
     $installDir = Join-WinstPath $Context.InstallRoot $planId
 
     try { $packageLock = Enter-WinstPackageLock -PkgDir $Context.PkgDir -Id $planId }
     catch { $result.Error = $_.Exception.Message; return $result }
     try {
         # ① 取包+ 缓存索引 + 旧包清理
-        $download = Invoke-WinstEngineDownload -Context $Context -Id $Id -Plan $plan -PlanId $planId -Quiet:$Quiet
+        $download = Invoke-WinstBootstrapDownload -Context $Context -Plan $plan -SourceName $resolved.Source -Quiet:$Quiet
         if (-not $download.Ok) {
             $result.Error = [string]$download.Error
             return $result
         }
 
+        Remove-WinstObsoletePackages -Context $Context -Id $planId -Plans $download.Plans -DownloadedAny ($download.Names.Count -gt 0)
         try { $plan = Get-WinstCachedInstallPlan -Context $Context -Plan $download.Plan -CachedVersion $download.Version }
         catch { $result.Error = $_.Exception.Message; return $result }
 
         # ② 解压 ③ 复制 / 改名
         $layout = Expand-WinstEnginePackage -Context $Context -Id $Id -Plan $plan -InstallDir $installDir `
-            -ArchivePath ([string]$download.PrimaryPath) -Quiet:$Quiet
+            -ArchivePath ([string]$download.Plans[0]['Target']) -Quiet:$Quiet
         if (-not $layout.Ok) {
             $result.Error = [string]$layout.Error
             return $result

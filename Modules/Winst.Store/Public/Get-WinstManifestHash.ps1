@@ -14,7 +14,7 @@ function Get-WinstManifestHash {
     $algorithmKey = $Algorithm.Trim()
     if (-not $algorithmKey) { return '' }
 
-    $map = Get-EntryValue -Entry $Entry -Key 'manifestHashes' -Default $null
+    $map = Get-EntryValue -Entry $Entry -Key 'manifestHashes'
     if ($null -eq $map) { return '' }
     if ($map -isnot [System.Collections.IDictionary]) { return '' }
 

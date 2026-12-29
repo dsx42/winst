@@ -13,8 +13,5 @@ function Test-WinstArgumentSafe {
     #>
     param([string]$Value)
 
-    $text = [string]$Value
-    if ($text -match '"') { return $false }
-    if ($text -match '[\x00-\x1F]') { return $false }
-    return $true
+    return $Value -notmatch '"' -and $Value -notmatch '[\x00-\x1F]'
 }

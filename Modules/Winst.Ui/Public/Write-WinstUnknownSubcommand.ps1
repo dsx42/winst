@@ -10,8 +10,8 @@ function Write-WinstUnknownSubcommand {
     #>
     param(
         [Parameter(Mandatory = $true)][string]$Sub,
-        [string]$Usage = '',
-        [string]$HelpFunction = ''
+        [string]$Usage,
+        [string]$HelpFunction
     )
 
     Write-Host ''

@@ -16,20 +16,54 @@
     以函数形式提供，调用方拿到的值一律只读。
 #>
 
+function ConvertFrom-WinstVersionFileText {
+    <#
+    .SYNOPSIS
+        校验 VERSION.txt 的三段数字，保留各段前导零。
+    #>
+    param([string]$Text)
+
+    $version = $Text.Trim()
+    $parsed = $null
+    if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$' -or -not [version]::TryParse($version, [ref]$parsed)) {
+        throw 'VERSION.txt 应只写一行版本号，使用三段以点分隔的数字，不加 v 前缀。'
+    }
+    return $version
+}
+
 function Get-WinstProductVersion {
     <#
     .SYNOPSIS
-        winst 的产品版本号。
-
-    .DESCRIPTION
-        build.ps1 用它打印 release tag 与产物版本，值必须与 tag v<版本> 保持一致。
-        发版前由开发者直接改这里的返回值；构建只读取、不写回。
+        返回当前运行副本的产品版本。开发树首次读取后缓存，构建时将函数体替换为固定返回值。
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param()
 
-    return '2026.12.28'
+    $version = Get-WinstState -Name WinstProductVersion
+    if (-not $version) {
+        $path = Join-Path $PSScriptRoot '..\..\..\VERSION.txt'
+        $version = ConvertFrom-WinstVersionFileText -Text (Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop)
+        $null = Set-WinstState -Name WinstProductVersion -Value $version
+    }
+    return $version
+}
+
+function Get-WinstRuntimeFileNames {
+    <#
+    .SYNOPSIS
+        复制当前运行树时需要的根目录文件。离线套件自行生成启动器，合并模块已内嵌版本。
+    #>
+    param([switch]$IncludeLauncher)
+
+    'winst.ps1'
+    if ($IncludeLauncher) { 'winst.cmd' }
+    'LICENSE'
+    if ($MyInvocation.MyCommand.ModuleName -eq 'Winst.Core') {
+        # 先确认开发树能取得版本，避免交付后才在登记或首次启动时发现文件无效。
+        $null = Get-WinstProductVersion
+        'VERSION.txt'
+    }
 }
 
 function Get-WinstOfficialManifestUrl {

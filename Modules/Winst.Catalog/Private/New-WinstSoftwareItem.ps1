@@ -34,7 +34,7 @@ function New-WinstSoftwareItem {
 
     $facts = Get-WinstRowViewFacts -Id $Id -Row $Row -Ledger $Ledger
     $installedFacet = Get-WinstInstalledFacet -Context $Context -Lookup $SourceLookup -Ledger $Ledger -Row $Row
-    $cacheHas = [bool](@($CacheFiles).Count -gt 0)
+    $cacheHas = (@($CacheFiles).Count -gt 0)
     $packageFacet = Get-WinstPackageFacet -Facts $facts -CacheVersion $CacheVersion -Evaluate:$cacheHas
 
     return [ordered]@{

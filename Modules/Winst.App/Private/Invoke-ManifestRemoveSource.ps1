@@ -19,7 +19,8 @@ function Invoke-ManifestRemoveSource {
 
     $name = [string]$Source['name']
 
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
     Write-Host ''
     Write-Host ('  将删除软件源 "{0}" 及其清单缓存：' -f $name) -ForegroundColor Cyan
     Write-Host ('    源地址: {0}' -f [string]$Source['url']) -ForegroundColor Gray
@@ -30,7 +31,7 @@ function Invoke-ManifestRemoveSource {
         return $result
     }
 
-    $yes = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes)
+    $yes = $options -and $options.Yes
     if (-not $yes) {
         if (-not (Read-WinstConfirm -Prompt ('  确认删除？(y/N)') -Default 'n')) {
             Write-Host '  已取消：软件源没有改动。' -ForegroundColor DarkGray

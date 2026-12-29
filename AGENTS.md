@@ -72,7 +72,7 @@ $env:CI='1'; cmd /c build.cmd
 | CLI 命令、开关与退出码 | [docs/cli.md](docs/cli.md) |
 | 第三方软件源清单规范（唯一参考） | [docs/manifest.md](docs/manifest.md) |
 | 隔离调试、编码校验、构建与发布流程 | [docs/development.md](docs/development.md) |
-| 唯一版本号来源 / 构建 / 模块发现 | `Winst.Core\Public\WinstConstants.ps1`（`Get-WinstProductVersion`）/ `build.ps1` / `winst.ps1` |
+| 唯一版本号来源 / 构建 / 模块发现 | [根目录 `VERSION.txt`](VERSION.txt)（`Get-WinstProductVersion`，发布包内嵌）/ `build.ps1` / `winst.ps1` |
 | CLI 分发 / 来源解析 / 安装七阶段 / 版本检测 | `Winst.App` / `Winst.Catalog\Private\Resolve-*Source.ps1` / `Winst.Install`（`Invoke-WinstAppInstall`、`Get-WinstVersionFrom*.ps1`） |
 | 路径安全 / 命令行转义 / 单进程锁 | `Winst.Core`（`Resolve-WinstSafeChildPath`、`Test-WinstProtectedDirectory`、`Format-WinstCommandArgument`、`Enter-WinstInstanceLock`） |
 

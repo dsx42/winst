@@ -15,21 +15,19 @@ function ConvertTo-WinstVersionRewriteTemplate {
     param([string]$From, [string]$To)
 
     $result = @{ Ok = $false; Rule = $null; Error = '' }
-    $fromText = [string]$From
-    $toText = [string]$To
     $slotNames = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $parts = @()
     $literal = ''
     $index = 0
-    while ($index -lt $fromText.Length) {
-        $ch = $fromText[$index]
+    while ($index -lt $From.Length) {
+        $ch = $From[$index]
         if ($ch -eq '{') {
-            $end = $fromText.IndexOf('}', $index + 1)
+            $end = $From.IndexOf('}', $index + 1)
             if ($end -lt 0) {
-                $result.Error = ('from 里的占位符没有闭合的 }}: {0}' -f $fromText)
+                $result.Error = ('from 里的占位符没有闭合的 }}: {0}' -f $From)
                 return $result
             }
-            $name = $fromText.Substring($index + 1, $end - $index - 1).Trim()
+            $name = $From.Substring($index + 1, $end - $index - 1).Trim()
             if (-not ($name -match '^[A-Za-z_][A-Za-z0-9_]*$')) {
                 $result.Error = ('from 里的占位符名字不合法: {{{0}}}（只能用字母 / 数字 / 下划线，且以字母或下划线开头）' -f $name)
                 return $result
@@ -47,7 +45,7 @@ function ConvertTo-WinstVersionRewriteTemplate {
             continue
         }
         if ($ch -eq '}') {
-            $result.Error = ('from 里出现了多余的 }}: {0}' -f $fromText)
+            $result.Error = ('from 里出现了多余的 }}: {0}' -f $From)
             return $result
         }
         $literal += $ch
@@ -77,17 +75,17 @@ function ConvertTo-WinstVersionRewriteTemplate {
     # —— 生成 replace：{名字} → ${名字}，字面量里的 $ 需转义为 $$ ——
     $replacement = ''
     $index = 0
-    while ($index -lt $toText.Length) {
-        $ch = $toText[$index]
+    while ($index -lt $To.Length) {
+        $ch = $To[$index]
         if ($ch -eq '{') {
-            $end = $toText.IndexOf('}', $index + 1)
+            $end = $To.IndexOf('}', $index + 1)
             if ($end -lt 0) {
-                $result.Error = ('to 里的占位符没有闭合的 }}: {0}' -f $toText)
+                $result.Error = ('to 里的占位符没有闭合的 }}: {0}' -f $To)
                 return $result
             }
-            $name = $toText.Substring($index + 1, $end - $index - 1).Trim()
+            $name = $To.Substring($index + 1, $end - $index - 1).Trim()
             if (-not $slotNames.Contains($name)) {
-                $result.Error = ('to 里用了 from 中没有的占位 {{{0}}}；from = {1}' -f $name, $fromText)
+                $result.Error = ('to 里用了 from 中没有的占位 {{{0}}}；from = {1}' -f $name, $From)
                 return $result
             }
             $replacement += ('${{{0}}}' -f $name)
@@ -95,7 +93,7 @@ function ConvertTo-WinstVersionRewriteTemplate {
             continue
         }
         if ($ch -eq '}') {
-            $result.Error = ('to 里出现了多余的 }}: {0}' -f $toText)
+            $result.Error = ('to 里出现了多余的 }}: {0}' -f $To)
             return $result
         }
         if ($ch -eq '$') { $replacement += '$$' } else { $replacement += $ch }
@@ -105,7 +103,7 @@ function ConvertTo-WinstVersionRewriteTemplate {
     try {
         $null = New-Object System.Text.RegularExpressions.Regex($pattern)
     } catch {
-        $result.Error = ('这个写法无法编译成匹配规则（from = {0}）：{1}' -f $fromText, $_.Exception.Message)
+        $result.Error = ('这个写法无法编译成匹配规则（from = {0}）：{1}' -f $From, $_.Exception.Message)
         return $result
     }
 

@@ -20,6 +20,5 @@ function Test-WinstPathLikeKeyword {
     if ($value -match '^[A-Za-z]:[\\/]') { return $true }        # C:\…  /  D:/…
     if ($value -match '^(\.{1,2})?[\\/]') { return $true }       # \…  /…  .\…  ../…
     if ($value.Contains('\')) { return $true }                   # 含反斜杠（软件名 / id 里不会出现）
-    if ($value -match '(?i)\.(exe|cmd|bat|ps1|lnk|msi)$') { return $true }
-    return $false
+    return $value -match '\.(exe|cmd|bat|ps1|lnk|msi)$'
 }

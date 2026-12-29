@@ -24,19 +24,19 @@ function New-WinstAppxUninstallNameRules {
         }
         $name = $rawName.Trim()
         $isRegex = Test-RegexRuleText -Rule $name
-        $isProduct = (-not $isRegex -and $name.TrimStart() -match '^(?i)product:')
-        $isPreset = (-not $isRegex -and $name.TrimStart() -match '^(?i)preset:')
+        $isProduct = (-not $isRegex -and $name.TrimStart() -match '^product:')
+        $isPreset = (-not $isRegex -and $name.TrimStart() -match '^preset:')
         # 正则的数字量词、Unicode 属性和转义花括号保持原义；版本模板拼写错误必须明确报错。
         foreach ($token in [regex]::Matches($name, '(?<!\\)\{([A-Za-z][A-Za-z0-9]*)\}')) {
             $tokenName = $token.Groups[1].Value
-            if (@('version', 'versionMajor', 'versionMinor') -cnotcontains $tokenName -and (-not $isRegex -or $tokenName -match '^(?i)version')) {
+            if (@('version', 'versionMajor', 'versionMinor') -cnotcontains $tokenName -and (-not $isRegex -or $tokenName -match '^version')) {
                 $result.Error = ('uninstall.name 含有不支持的占位符：{0}；只支持 {{version}} / {{versionMajor}} / {{versionMinor}}' -f $token.Value)
                 return $result
             }
         }
         $versionPattern = '(?<!\\)\{version(Major|Minor)?\}'
         if ([regex]::IsMatch($name, $versionPattern)) {
-            $versionText = ([string]$Version).Trim()
+            $versionText = $Version.Trim()
             if (-not $versionText) {
                 $result.Error = 'uninstall.name 使用了版本占位符，但没有可用版本号'
                 return $result
@@ -71,8 +71,8 @@ function New-WinstAppxUninstallNameRules {
         }
         # 模板值不能把普通通配规则变成另一种处理器，否则原本的字面值可能获得正则语义。
         $expandedIsRegex = Test-RegexRuleText -Rule $name
-        $expandedIsProduct = (-not $expandedIsRegex -and $name.TrimStart() -match '^(?i)product:')
-        $expandedIsPreset = (-not $expandedIsRegex -and $name.TrimStart() -match '^(?i)preset:')
+        $expandedIsProduct = (-not $expandedIsRegex -and $name.TrimStart() -match '^product:')
+        $expandedIsPreset = (-not $expandedIsRegex -and $name.TrimStart() -match '^preset:')
         if ($expandedIsRegex -ne $isRegex -or $expandedIsProduct -ne $isProduct -or $expandedIsPreset -ne $isPreset) {
             $result.Error = 'uninstall.name 的版本占位符不能改变匹配规则类型'
             return $result

@@ -21,7 +21,8 @@ function Set-WinstFileValidatorDecision {
     $compareText = [string]$Plan['Compare']
 
     # auto / check / ttl（到期）：发一次 HEAD 取校验器，与索引记账比对
-    $validators = Get-WinstRemoteValidators -Context $Context -Uri ([string]$Plan['Url'])
+    $headers = Get-WinstPageSessionHeaders -Context $Context -SourceName $Plan['ManifestOrigin'] -Id $Plan['Id'] -Index $Plan['FileIndex'] -Url $Plan['Url']
+    $validators = Get-WinstRemoteValidators -Context $Context -Uri $Plan['Url'] -Headers $headers
     if ($null -ne $validators.Size) { $Plan['Size'] = $validators.Size }
     $unavailable = ''
     if (-not $validators.Ok) {

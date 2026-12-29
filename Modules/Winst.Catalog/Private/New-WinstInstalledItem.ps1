@@ -130,7 +130,7 @@ function New-WinstInstalledItem {
         OtherSourcesText = $otherSourcesText
         OldVersions      = @($oldVersions)
         OldVersionsText  = $oldVersionsText
-        HasOldVersions   = [bool]($oldVersions.Count -gt 0)
+        HasOldVersions   = ($oldVersions.Count -gt 0)
         CacheDir         = $cacheDir
         CacheVersion     = $cacheVersion
         CacheHas         = $cacheHas

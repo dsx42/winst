@@ -38,15 +38,18 @@ function New-WinstCatalogAppPlan {
     $plan = Complete-WinstInstallPlan -Plan $plan -Entry $Entry -Version $versionState.Version -Notes $versionState.Notes
     if (-not $plan.ok) { return $plan }
 
+    # 同一来源改为普通地址或手动取址时不能继续发送旧会话头。
+    $key = $Context.PkgDir, $ManifestOrigin, $plan['id'] -join [char]0
+    $sessions = Get-WinstState -Name WinstPageDownloadHeaders
+    $sessions.Remove($key)
     if ($kind -eq 'page') {
         $headers = $resolve['Headers']
         $plan['download']['browser'] = ($null -ne $headers)
         if ($null -ne $headers) {
-            $key = $Context.PkgDir, $ManifestOrigin, $plan['id'] -join [char]0
             $records = @(for ($i = 0; $i -lt $headers.Count; $i++) {
                 @{ Url = $plan.download.files[$i].url; Headers = $headers[$i] }
             })
-            (Get-WinstState -Name WinstPageDownloadHeaders)[$key] = $records
+            $sessions[$key] = $records
         }
     }
     if ($plan['versionFromPackage']) {

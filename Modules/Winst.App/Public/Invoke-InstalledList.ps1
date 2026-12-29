@@ -24,21 +24,18 @@ function Invoke-InstalledList {
     # 按磁盘上的实际目录与注册表重新识别版本 / 安装位置并更正记录，列表才不会停留在过期数据上；
     # 必要时同步更新已下载的安装包列表。预览模式跳过修复。
     # 进度提示说「读取」而不是「刷新」：这一步对用户来说就是开始读记录，改了什么会在随后的一行结论里说清楚。
-    if (-not [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)) {
+    $options = Get-WinstState -Name WinstOptions
+    if (-not ($options -and $options.DryRun)) {
         Write-Host '  正在读取安装记录 …' -ForegroundColor Gray
         $null = Invoke-Repair -Context $Context -Quiet -SourcesReady
     }
 
-    $overview = Get-WinstInstalledOverview -Context $Context
+    $overview = Get-WinstInstalledListOverview -Context $Context
     if (-not $overview.Ok) {
         Write-Host ''
-        Write-Host ('  {0}' -f $overview.Error) -ForegroundColor Red
-        Write-Host ''
         Read-WinstPause -Text '  按回车键返回主菜单 …'
-
         return
     }
-    if ($overview.Warning) { Write-Host ('  提示: {0}' -f $overview.Warning) -ForegroundColor Yellow }
 
     $items = $overview.Items
     if ($items.Count -eq 0) {
@@ -87,7 +84,7 @@ function Invoke-InstalledList {
             $text = Read-WinstAnswerText -Prompt '  请选择'
 
             if ((Test-WinstQuitKey -Text $text)) { Set-WinstQuit; return }
-            if (-not $canUpdate -and ($text -eq 'u' -or $text -eq 'c')) {
+            if (-not $canUpdate -and ($text -in @('u', 'c'))) {
                 Write-Host '  没有可更新的内容（软件源里没有比本机更高的版本）。要重装 / 降级请到「安装软件」里搜索它，按提示确认强制重装。' -ForegroundColor DarkYellow
                 continue
             }
@@ -99,7 +96,7 @@ function Invoke-InstalledList {
                 Invoke-WinstOldVersionCleanup -Context $Context -Item $item
             } elseif ($text -eq 's') {
                 $null = Invoke-WinstSoftwareSourceRefresh -Context $Context -Id $id
-            } elseif ($text -ne 'u' -and $text -ne 'c' -and $text -ne 'd' -and $text -ne 'r') {
+            } elseif ($text -notin @('u', 'c', 'd', 'r')) {
                 continue   # 回车 / 其它 = 返回列表
             } elseif ($text -eq 'u') {
                 # 默认更新：方式按「设置 → 更新方式」，来源优先安装时选的来源（不询问；要临时换源 / 换方式用 c）

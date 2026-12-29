@@ -3,31 +3,23 @@
 function Resolve-WinstDetectFiles {
     <#
     .SYNOPSIS
-        把 detect.pathGlob 展开成本机绝对路径并取出**全部**命中的文件（fileVersion / markerFile / jsonFile 共用）。
+        展开 detect.pathGlob，按完整路径排序并返回全部匹配文件。
     .DESCRIPTION
-        pathGlob 可以带通配符、可以用 {installDir} / {installRoot} 占位符；命中多个时按 FullName 排序返回，
-        保证结果稳定（Get-Item -Path 的多命中顺序本身不保证）。
-
-        返回全部命中而不是第一个：同一个软件可能同时存在多个版本（如 .NET 运行时的
-        `shared\Microsoft.WindowsDesktop.App\10.0.12` 与 `10.0.14`），只取排序第一的那个会
-        把最新版本显示成最旧版本。调用方逐个识别版本后取最高的那个。
-
-        注意：这里刻意用 Get-Item -Path 而不是 Get-ChildItem —— 前者支持清单里写的通配语义（含目录名通配），
-        Get-ChildItem 不支持同样的语义。
+        用 Get-Item -Path 保留目录名中的通配符。命中文件即设置 Result.Found，
+        版本能否识别及多个版本中应选哪一个由调用方判断。
     .OUTPUTS
-        @{ Ok; Files }；未声明 pathGlob / 无命中时 Ok = $false
+        [IO.FileInfo] 匹配到的文件，未声明 pathGlob 或没有命中时无输出。
     #>
     param(
         [hashtable]$Context,
         $Detect,
-        [string]$InstallDir
+        [string]$InstallDir,
+        [hashtable]$Result
     )
-
-    $result = @{ Ok = $false; Files = @() }
 
     $glob = Expand-PlanPlaceholders -Value (Get-EntryString -Entry $Detect -Key 'pathGlob') `
         -InstallDir $InstallDir -InstallRoot $Context.InstallRoot
-    if (-not $glob) { return $result }
+    if (-not $glob) { return }
     if ($glob -notmatch '^(?:[A-Za-z]:[\\/]|\\\\)') {
         if (-not $InstallDir) { throw '相对 detect.pathGlob 需要有效安装目录' }
         $resolved = Resolve-WinstSafeChildPattern -Root $InstallDir -Child $glob -Label 'detect.pathGlob'
@@ -38,10 +30,7 @@ function Resolve-WinstDetectFiles {
     try {
         $files = @(Get-Item -Path $glob -Force -ErrorAction SilentlyContinue |
             Where-Object { -not $_.PSIsContainer } | Sort-Object -Property FullName)
-    } catch { return $result }
-    if ($files.Count -eq 0) { return $result }
-
-    $result.Ok = $true
-    $result.Files = $files
-    return $result
+    } catch { return }
+    if ($files.Count) { $Result.Found = $true }
+    return $files
 }

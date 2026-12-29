@@ -8,7 +8,7 @@ function Invoke-WinstPackageDownload {
     param([hashtable]$Context, [string]$Url, [string]$DestDir, [string]$FileName,
         [hashtable]$Headers, [string]$ProxyUrl, [string]$Version, [string]$SourceName, [string]$PackageVersion, [string]$ExpectedHash,
         [switch]$Restart, [switch]$Bootstrap, [string]$SizeText = '大小未知', [switch]$Quiet,
-        [scriptblock]$OnProgress, [string]$LandingUrl)
+        [scriptblock]$OnProgress, $PastedFile)
 
     $uri = $null
     if (-not [Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri) -or
@@ -26,7 +26,7 @@ function Invoke-WinstPackageDownload {
         $service = Invoke-WinstFluxServiceDownload -Url $Url -DestDir $DestDir -FileName $FileName `
             -Headers $Headers -ProxyUrl $ProxyUrl -Version $Version -ExpectedHash $ExpectedHash -Restart:$Restart `
             -SourceName $SourceName -PackageVersion $PackageVersion -Config $Context.Config -SizeText $SizeText -Quiet:$Quiet `
-            -OnProgress $OnProgress -LandingUrl $LandingUrl
+            -OnProgress $OnProgress -LandingUrl (Get-EntryString $PastedFile 'url')
         if (-not $service['FallbackReason']) { return $service }
 
         $exe = Get-WinstEngineExe -Context $Context -Id (Get-WinstDownloadEngineId)
@@ -46,9 +46,9 @@ function Invoke-WinstPackageDownload {
         } else {
             Write-WinstDownloadStart $FileName $SizeText 'HTTP 引导下载' -Quiet:$Quiet
             $target = Join-WinstPath $workDir $FileName
-            $result = Save-WinstFileWithHttp -Uri $Url -OutFile $target -Headers $Headers -ProxyUrl $ProxyUrl -OnProgress $OnProgress
+            $result = Save-WinstFileWithHttp -Uri $Url -OutFile $target -Headers $Headers -ProxyUrl $ProxyUrl -OnProgress $OnProgress -PastedFile $PastedFile
             if ($result.Ok) { $result.Path = $target }
-            elseif ($LandingUrl -and $result.FailureKind -ne 'Disk') {
+            elseif ($PastedFile -and $result.FailureKind -notin @('Disk','Input')) {
                 # WebException 可能包含完整请求地址。由上层按状态码给出重试提示。
                 $result.Error = switch ($result.FailureKind) {
                     'Connect'     { '无法连接文件服务器' }

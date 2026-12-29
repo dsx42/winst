@@ -6,33 +6,50 @@ function Receive-WinstPackageFile {
         下载文件并按失败原因刷新链接、等待重试，成功后交给缓存发布流程。
     #>
     param([hashtable]$Context, $Plan, $FilePlan, [string]$PkgDir, [string]$Id, [string]$SourceName,
-        [int]$FileSeq, [hashtable]$Retry, [switch]$Bootstrap, [switch]$Quiet, [switch]$Interactive)
+        [int]$FileSeq, [hashtable]$Retry, [switch]$Bootstrap, [switch]$Quiet, [switch]$StageOnly, [switch]$RefreshOnly)
 
     $name = [string]$FilePlan['Name']
     $url = [string]$FilePlan['Url']
     $paste = Get-EntryBool $FilePlan['Decl'] 'thenPasteUrl'
-    if ($paste) {
-        $session = @{ Url = [string]$Retry['ResumeUrl']; Interactive = $Interactive; Opened = $false
-            RejectedCodes = @(400,401,403,404,410) }
-        $Retry.Remove('ResumeUrl')
-    }
     $downloadDir = Join-WinstPath $PkgDir 'winst-download'
+    $session = $null
+    $published = $null
     try {
-        Assert-WinstSafeWritePath -Path $downloadDir -Directory
-        $null = New-Item -ItemType Directory -Path $downloadDir -Force -ErrorAction Stop
-        $headers = Get-WinstPageDownloadHeaders -Context $Context -Plan $Plan -SourceName $SourceName -Id $Id -Index $FileSeq -Url $url
-        if ($Retry.ContainsKey('Headers')) {
-            $headers = $Retry['Headers']
-            $Retry.Remove('Headers')
+        $headers = $null
+        if (-not $paste) {
+            $headers = Get-WinstPageDownloadHeaders -Context $Context -Plan $Plan -SourceName $SourceName -Id $Id -Index $FileSeq -Url $url
         }
-        $refresh = -not $paste -and ($null -eq $headers -or [bool]$Retry['Refresh'])
+        $refresh = $RefreshOnly -or (-not $paste -and ($null -eq $headers -or [bool]$Retry['Refresh']))
         $Retry.Remove('Refresh')
         $version = Get-EntryString -Entry $FilePlan['Decl'] -Key 'version'
-        $expected = $Retry['Expected']
-        $Retry.Remove('Expected')
+        $expected = $FilePlan['ResolvedChecksum']
         if (-not $expected -and -not $refresh) {
             $expected = Get-WinstExpectedHash -Context $Context -FileName $name -FileDecl $FilePlan['Decl'] -IgnoreCachedHash
             if (-not $expected.Ok) { return $expected }
+        }
+        $expectedSize = $null
+        if ($paste) {
+            $batch = Get-WinstState -Name WinstDownloadBatch
+            if ($batch -and $batch.Started) {
+                $key = Get-WinstBatchFileKey -Context $Context -Plan $Plan -FilePlan $FilePlan -SourceName $SourceName -Hash $expected.Hash
+                $session = $batch.Sessions[$key]
+            }
+            if ($session -and $session.Failure) { return $session.Failure }
+            if (-not $session -or -not $session.Url -or (-not $StageOnly -and -not $session.Deferred)) {
+                if ($batch) { $batch.RetryIds[$Id] = $true }
+                return @{ Ok = $false; Network = $false
+                    Error = ('{0} 的取包计划或任务已变化，本批没有匹配的可用直链，请重试下载。' -f $Id) }
+            }
+            $session.Retry['Restart'] = [bool]$Retry['Restart']
+            $Retry = $session.Retry
+            $headers = @{ 'User-Agent' = $session.UserAgent }
+            $expectedSize = $session.Size
+            $FilePlan['Size'] = $expectedSize
+            $Quiet = $false
+        }
+        if (-not $RefreshOnly) {
+            Assert-WinstSafeWritePath -Path $downloadDir -Directory
+            $null = New-Item -ItemType Directory -Path $downloadDir -Force -ErrorAction Stop
         }
         $proxies = @(Get-WinstProxyAttempts -Context $Context -Download)
         while ($true) {
@@ -44,6 +61,15 @@ function Receive-WinstPackageFile {
                 try {
                     $live = Get-WinstLiveResolvedFileUrl -Context $Context -Id $Id -PreferSource $SourceName -Index $FileSeq -FileName $name
                     if (-not $live.Ok) { throw $live.Error }
+                    if ($null -eq $live.Headers) { throw '刷新来源后仍未取得浏览器会话' }
+                    # 实时取址可能带回不同的清单，未纳入已确认计划的新依赖不能被跳过。
+                    $dependencies = @(Get-EntryArray $Plan 'dependencies')
+                    foreach ($dependency in @(Get-EntryArray $live.Plan 'dependencies')) {
+                        if ($dependency -cnotin $dependencies) {
+                            return @{ Ok = $false; Network = $false
+                                Error = ('刷新来源后「{0}」新增依赖「{1}」，请重新执行以确认依赖和所需直链。' -f $Id, $dependency) }
+                        }
+                    }
                     $freshHash = Get-WinstExpectedHash -Context $Context -FileName $live.Name -FileDecl $live.File -IgnoreCachedHash
                     if (-not $freshHash.Ok) {
                         if (-not $freshHash.Network) { return $freshHash }
@@ -54,14 +80,13 @@ function Receive-WinstPackageFile {
                 }
                 if (-not $dl) {
                     # 链接改变时用非空来源摘要确认文件身份，声明的版本也须匹配。
-                    $sameFile = $expected -and -not (Get-EntryBool $live.File 'thenPasteUrl') -and $name -ieq $live.Name -and $version -ceq $live.Version -and
+                    $sameFile = -not $RefreshOnly -and $expected -and -not (Get-EntryBool $live.File 'thenPasteUrl') -and $name -ieq $live.Name -and $version -ceq $live.Version -and
                         $Plan.version -ceq $live.Plan.version -and $expected.Hash -ieq $freshHash.Hash -and
                         ($url -ceq $live.Url -or $expected.Hash)
                     if (-not $sameFile) {
                         $Retry['Restart'] = [bool]$Retry['Restart'] -or ($expected -and $Retry['Attempts'] -gt 0)
-                        $Retry['Headers'] = $live.Headers
-                        $Retry['Expected'] = $freshHash
-                        return @{ Ok = $false; RefreshPlan = $live.Plan }
+                        # 摘要随新文件计划传递，请求头按新地址从本次浏览器会话取得。
+                        return @{ Ok = $false; RefreshPlan = $live.Plan; ResolvedChecksum = $freshHash }
                     }
                     $expected = $freshHash
                     $headers = $live.Headers
@@ -74,12 +99,17 @@ function Receive-WinstPackageFile {
                 }
             }
             $proxy = $proxies[[Math]::Min([int]$Retry['Attempts'], $proxies.Count - 1)]
-            if ($paste) {
-                $probe = Request-WinstPackageUrl -File $FilePlan['Decl'] -Id $Id -Session $session -ProxyUrl $proxy -Timer $timer
+            # 同一会话首轮复用预检。切换代理时须重新确认直链在新连接上仍有效。
+            if ($paste -and $proxy -cne $session.Proxy) {
+                $timer.Start()
+                $probe = Test-WinstPastedUrl -Url $session.Url -PageUrl $session.File.pageUrl -LandingUrl $url `
+                    -FileName $session.File.sourceFileName -ProxyUrl $proxy -UserAgent $session.UserAgent
                 if ($probe.Ok) {
-                    $sizeText = Format-WinstDownloadSizeText -Size $probe.Size
-                } elseif ($probe.FailureKind -eq 'Other') {
-                    return @{ Ok = $false; Error = $probe.Error; Network = $false }
+                    $session.Proxy = $proxy
+                    $session.Size = $probe.Size
+                    $FilePlan['Size'] = $probe.Size
+                    $expectedSize = $probe.Size
+                    $sizeText = Format-WinstDownloadSizeText -Size $expectedSize
                 } else { $dl = $probe }
             }
             if (-not $dl) {
@@ -91,7 +121,7 @@ function Receive-WinstPackageFile {
                     SizeText = $sizeText; Quiet = $Quiet
                 }
                 if ($paste) {
-                    $request['LandingUrl'] = $url
+                    $request['PastedFile'] = $FilePlan.Decl
                     $request['Url'] = $session.Url
                 }
                 $request['OnProgress'] = New-WinstDownloadProgress -Quiet:$Quiet
@@ -123,38 +153,35 @@ function Receive-WinstPackageFile {
             $errorText = $dl.Error
             $http = $kind -eq 'Http'
             $missing = -not $paste -and $http -and $dl['StatusCode'] -eq 404
-            $expired = $paste -and $http -and $dl['StatusCode'] -in $session.RejectedCodes
+            $expired = $paste -and $http -and $dl['StatusCode'] -in @(400,401,403,404,410)
             if ($expired) {
                 $session.Url = ''
                 $errorText = '临时直链被拒绝或已失效（HTTP {0}），请检查链接和代理，重新获取直链' -f $dl['StatusCode']
-                if (-not $Interactive) { $errorText += '。请在终端执行 winst download {0}。' -f $Id }
             } elseif ($http -and $dl['StatusCode'] -in @(404, 410)) { $errorText = '这个地址找不到文件（HTTP {0}）：{1}。{2}' -f $dl['StatusCode'], $url, $dl.Error }
             elseif ($http -and $dl['StatusCode']) { $errorText = '文件服务器返回 HTTP {0}。{1}' -f $dl['StatusCode'], $dl.Error }
-            $retryable = ($http -and -not $missing) -or $kind -in @('Resolve','RefreshSource','Interrupted') -or
-                ($kind -eq 'Connect' -and -not $Retry['Connect'])
-            if (-not $retryable -or ($expired -and -not $Interactive) -or $Retry['Attempts'] -ge 3) {
-                return @{ Ok = $false; DownloadFailed = $kind -in @('Interrupted','Connect','Http')
-                    Error = ('{0}，{1}' -f $summary, $errorText)
-                    Cancelled = $kind -eq 'Cancelled'; Network = $kind -notin @('Disk','Cancelled','Other') }
-            }
-            if ($kind -eq 'Connect') { $Retry['Connect'] = $true }
-            if ($kind -eq 'RefreshSource') { $Retry['Restart'] = $true }
             $refresh = -not $paste -and ($http -or $kind -in @('RefreshSource','Resolve') -or
                 ($kind -eq 'Interrupted' -and $Plan.download.kind -eq 'page' -and ([uri]$url).Query.Length -gt 1))
-            $Retry['Attempts']++
-            $delay = 2 * $Retry['Attempts']
-            if (-not $Quiet) {
-                $next = '重试下载'
-                if ($expired) { $next = '重新粘贴直链并重试' }
-                if ($refresh) { $next = '刷新下载链接并重试' }
-                Write-Host ('    {0}，{1}。{2} 秒后{3}（{4}/3）。' -f $summary, $errorText, $delay, $next, $Retry['Attempts']) -ForegroundColor DarkYellow
+            $next = '重试下载'
+            if ($refresh) { $next = '刷新下载链接并重试' }
+            $reason = '{0}，{1}' -f $summary, $errorText
+            if ($expired -or $missing -or -not (Wait-WinstDownloadRetry -Retry $Retry -Kind $kind -Reason $reason -Next $next -Quiet:$Quiet)) {
+                return @{ Ok = $false; DownloadFailed = -not $paste -and $kind -in @('Interrupted','Connect','Http')
+                    Error = $reason; Cancelled = $kind -eq 'Cancelled'; Network = $kind -notin @('Disk','Cancelled','Other','Input') }
             }
-            Start-Sleep -Seconds $delay
+            if ($kind -eq 'RefreshSource') { $Retry['Restart'] = $true }
         }
 
-        return (Publish-WinstPackageFile -Context $Context -FilePlan $FilePlan -Plan $Plan -SourceName $SourceName -Download $dl -Expected $expected -DestDir $downloadDir)
+        $published = Publish-WinstPackageFile -Context $Context -FilePlan $FilePlan -Plan $Plan -SourceName $SourceName -Download $dl -Expected $expected `
+            -DestDir $downloadDir -StageOnly:$StageOnly -ExpectedSize $expectedSize
+        return $published
     } catch [Management.Automation.PipelineStoppedException] { throw }
     catch {
         return @{ Ok = $false; Error = ('下载 {0} 失败：{1}' -f $name, $_.Exception.Message); Network = $false }
+    } finally {
+        if ($session -and $session.Deferred) {
+            # 同名文件交替取用时共享直链和重试额度，最后一次传输或失败即清除地址。
+            if ($published -and $published.Ok -and $session['Remaining'] -gt 1) { $session.Remaining-- }
+            else { $session.Url = '' }
+        }
     }
 }

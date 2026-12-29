@@ -14,7 +14,7 @@ function Get-WinstRemoteFreshTargetText {
     #>
     param(
         [string]$Fresh,
-        [string]$FallbackVersion = ''
+        [string]$FallbackVersion
     )
 
     if ($fresh -ieq 'changed') { return '远端文件已变化，取包后确认版本' }

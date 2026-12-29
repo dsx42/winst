@@ -17,7 +17,7 @@ function Get-WinstPathRemovalPlan {
 
     $kept = New-Object 'System.Collections.Generic.List[string]'
     $removed = 0
-    $wanted = ([string]$PathValue).Trim().Trim('"')
+    $wanted = $PathValue.Trim().Trim('"')
     foreach ($segment in @($Segments)) {
         $one = [string]$segment
         if ($one.Trim().Trim('"') -ieq $wanted) { $removed++; continue }

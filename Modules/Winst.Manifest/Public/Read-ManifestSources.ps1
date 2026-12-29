@@ -32,9 +32,9 @@ function Read-ManifestSources {
         foreach ($entry in @($list)) {
             if ($entry -isnot [System.Management.Automation.PSCustomObject]) { throw '源列表条目必须是对象' }
             $repo = Get-EntryString -Entry $entry -Key 'repo'
-            if (-not $repo) { $repo = Get-EntryString -Entry $entry -Key 'name' }
-            if (-not $repo) { throw '源列表条目缺少 repo / name' }
             $name = Get-EntryString -Entry $entry -Key 'name'
+            if (-not $repo) { $repo = $name }
+            if (-not $repo) { throw '源列表条目缺少 repo / name' }
             if (-not $name) { $name = $repo }
             if ($repo -ieq (Get-WinstOfficialManifestName) -or $name -ieq (Get-WinstOfficialManifestName)) {
                 $officialSeen = $true

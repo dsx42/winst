@@ -18,7 +18,7 @@ function Get-WinstHashRule {
     param([string]$Kind)
 
     $k = ''
-    if ($Kind) { $k = ([string]$Kind).Trim().ToLowerInvariant() }
+    if ($Kind) { $k = $Kind.Trim().ToLowerInvariant() }
 
     $table = @{
         'md5sums'    = @{ Length = 32;  NeedsFileName = $true; Display = 'md5' }

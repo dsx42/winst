@@ -7,7 +7,7 @@ function Get-WinstRegistryVersionEntries {
     .OUTPUTS
         @( @{ Entry; Version; CompareVersion } )；Version 尚未改写，CompareVersion 已按检测规则改写。
     #>
-    param($Plan, [string]$InstallDir, [hashtable]$Status, $NameMatches = $null)
+    param($Plan, [string]$InstallDir, [hashtable]$Status, $NameMatches)
 
     if ($null -eq $NameMatches) {
         $hits = @(Get-WinstRegistryEntriesForPlan -Plan $Plan -InstallDir $InstallDir -Status $Status)
@@ -21,7 +21,7 @@ function Get-WinstRegistryVersionEntries {
     if ($hits.Count) { $Status.First = $hits[0] }
     $nonMsi = @($hits | Where-Object { -not (Test-WinstRegistryEntryIsMsi -Entry $_) })
     if ($nonMsi.Count -gt 0) { $hits = $nonMsi }
-    $detect = Get-EntryValue -Entry $Plan -Key 'detect' -Default $null
+    $detect = Get-EntryValue -Entry $Plan -Key 'detect'
     $kind = Get-EntryString -Entry $detect -Key 'versionKind'
     $between = @(Get-EntryArray -Entry $detect -Key 'versionBetween')
     $rules = @(Get-EntryArray -Entry $detect -Key 'versionRewrite')

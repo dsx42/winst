@@ -41,6 +41,10 @@ function Start-WinstElevatedEntry {
 
     $winstElevateArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ($script:WinstRoot + '\winst.ps1')) + [string[]]$script:WinstArguments
 
+    # runas 会创建新的控制台，保留调用方不可交互的输入条件。
+    if (-not $Interactive -and -not (Test-WinstTerminalInput)) {
+        $winstElevateArgs = @('-NonInteractive') + $winstElevateArgs
+    }
     $winstArgText = ($winstElevateArgs | ForEach-Object { Format-WinstCommandArgument -Value $_ }) -join ' '
 
     try {
@@ -190,8 +194,8 @@ try {
     Initialize-WinstState
 
     $parsed = Read-WinstCommandLine -Tokens $script:WinstArguments
-    if (Test-WinstNeedsElevation -ReadOnly (Test-WinstReadOnlyInvocation -Parsed $parsed)) {
-        Start-WinstElevatedEntry -Interactive (-not $parsed.Error -and -not $parsed.Command)
+    if (-not $parsed.Error -and (Test-WinstNeedsElevation -ReadOnly (Test-WinstReadOnlyInvocation -Parsed $parsed))) {
+        Start-WinstElevatedEntry -Interactive (-not $parsed.Command)
     }
 
     $script:WinstExitCode = Invoke-WinstApplication -Root $script:WinstRoot -Parsed $parsed

@@ -13,7 +13,7 @@ function Get-EntryArray {
         [string]$Key
     )
 
-    $value = Get-EntryValue -Entry $Entry -Key $Key -Default $null
+    $value = Get-EntryValue -Entry $Entry -Key $Key
     if ($null -eq $value) { return @() }
     return @($value)
 }

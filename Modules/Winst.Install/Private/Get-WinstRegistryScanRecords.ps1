@@ -29,7 +29,7 @@ function Get-WinstRegistryScanRecords {
         $type = 'installer'
 
         # 名称规则：优先 detect.name；未声明时按条目 name 推导（安装版软件装在别处也照样识别）
-        $detect = Get-EntryValue -Entry $app -Key 'detect' -Default $null
+        $detect = Get-EntryValue -Entry $app -Key 'detect'
         $nameRule = Get-EntryString -Entry $detect -Key 'name'
         if (-not $nameRule) {
             $display = Get-EntryString -Entry $app -Key 'name'

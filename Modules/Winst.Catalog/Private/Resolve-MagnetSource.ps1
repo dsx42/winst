@@ -8,7 +8,7 @@ function Resolve-MagnetSource {
     param($Entry)
 
     $result = New-SourceResolveResult -Kind 'magnet'
-    $source = Get-EntryValue -Entry $Entry -Key 'source' -Default $null
+    $source = Get-EntryValue -Entry $Entry -Key 'source'
     $declared = @(Get-SourceFileDeclarations -Source $source)
     if ($declared.Count -eq 0) {
         $result.Error = '软件源里没有填写磁力链接（source.files）'
@@ -26,7 +26,7 @@ function Resolve-MagnetSource {
         }
         return $result
     }
-    if ($primaryUrl -notmatch '^(?i)magnet:') {
+    if ($primaryUrl -notmatch '^magnet:') {
         $result.Error = ('这不是一个磁力链接: {0}' -f $primaryUrl)
         return $result
     }
@@ -51,7 +51,7 @@ function Resolve-MagnetSource {
             $locator = Get-SourceFileLocator -Item $item -Kind 'magnet'
             if ($locator.Error) { $result.Error = $locator.Error; return $result }
             $uri = $locator.Url
-            if (-not $uri -or $uri -notmatch '^(?i)magnet:') {
+            if (-not $uri -or $uri -notmatch '^magnet:') {
                 $result.Error = ('source.files[{0}].url 必须是完整磁力链接' -f ($index - 1))
                 return $result
             }

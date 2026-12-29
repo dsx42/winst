@@ -28,6 +28,7 @@ function Invoke-WinstBundleInstallRun {
         Network           = $false
     }
 
+    $targets = @()
     foreach ($item in @($Items)) {
         $id = [string]$item['Id']
         $name = [string]$item['DisplayName']
@@ -79,10 +80,17 @@ function Invoke-WinstBundleInstallRun {
         }
 
         try {
-            $one = Invoke-WinstInstallTarget -Context $Context -Row $item['Row'] -AutoPickSource -Yes:$InstallYes
-        } catch {
-            $one = @{ Ok = $false; Cancelled = $false; Error = $_.Exception.Message; Message = ''; Network = $false }
+            $targets += New-WinstInstallTarget -Context $Context -Row $item['Row'] -AutoPickSource -Yes:$InstallYes
+        } catch [System.Management.Automation.PipelineStoppedException] { throw }
+        catch {
+            $stats['FailCount']++
+            Write-Host ('  {0} 准备失败: {1}' -f $name, $_.Exception.Message) -ForegroundColor Red
         }
+    }
+
+    Invoke-WinstInstallBatch -Context $Context -Targets $targets
+    foreach ($target in $targets) {
+        $one = $target.Result
         if ($one.Cancelled) {
             $stats['CancelCount']++
             continue
@@ -90,6 +98,7 @@ function Invoke-WinstBundleInstallRun {
         if (-not $one.Ok) {
             $stats['FailCount']++
             if ($one.Network) { $stats['Network'] = $true }
+            if ($one.FailureShown) { continue }
             if ($one.Error) { Write-Host ('  失败: {0}' -f [string]$one.Error) -ForegroundColor Red }
             elseif ([string]$one.Message) { Write-Host ('  失败: {0}' -f [string]$one.Message) -ForegroundColor Red }
             else { Write-Host '  失败: 安装流程没有给出原因（可用 --verbose 重试以取得更多信息）。' -ForegroundColor Red }
@@ -97,7 +106,7 @@ function Invoke-WinstBundleInstallRun {
         }
         if ($one.Skipped) { $stats['SkipCount']++; continue }
         $stats['OkCount']++
-        if ((Get-WinstRowType -Row $item['Row'] -SourceName (Get-EntryString -Entry $one -Key 'Source')) -eq 'download') { $stats['DownloadOkCount']++ }
+        if ((Get-WinstRowType -Row $target.Row -SourceName (Get-EntryString -Entry $one -Key 'Source')) -eq 'download') { $stats['DownloadOkCount']++ }
     }
 
     return $stats

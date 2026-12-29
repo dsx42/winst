@@ -12,7 +12,7 @@ function Get-WinstHttpCacheKey {
     )
 
     $verb = 'GET'
-    if ($Method) { $verb = ([string]$Method).Trim().ToUpperInvariant() }
+    if ($Method) { $verb = $Method.Trim().ToUpperInvariant() }
 
     $key = '{0}|{1}:{2}' -f $verb, $Uri.Length, $Uri
     if ($Headers -and $Headers.Count -gt 0) {

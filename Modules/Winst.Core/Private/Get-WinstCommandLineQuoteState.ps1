@@ -9,7 +9,7 @@ function Get-WinstCommandLineQuoteState {
 
     $inside = $false
     $slashes = 0
-    foreach ($ch in ([string]$Text).ToCharArray()) {
+    foreach ($ch in $Text.ToCharArray()) {
         if ($ch -eq '\') { $slashes++; continue }
         if ($ch -eq '"' -and (($slashes % 2) -eq 0)) { $inside = -not $inside }
         $slashes = 0

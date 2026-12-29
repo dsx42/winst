@@ -16,14 +16,14 @@ function Get-WinstCompanionUpdateInfo {
     param(
         [hashtable]$Context,
         [Parameter(Mandatory = $true)]$Plan,
-        $FilePlans = $null
+        $FilePlans
     )
 
     $result = @{ CompanionsOnly = $false; ChangedCount = 0; Names = @(); Error = ''; PrimaryCacheError = ''; PrimaryCacheNetwork = $false }
     $type = (Get-EntryString -Entry $Plan -Key 'type').Trim().ToLowerInvariant()
     if ($type -eq 'download') { return $result }
 
-    $download = Get-EntryValue -Entry $Plan -Key 'download' -Default $null
+    $download = Get-EntryValue -Entry $Plan -Key 'download'
     $files = @(Get-EntryArray -Entry $download -Key 'files')
     if ($files.Count -lt 2) { return $result }
     $id = Get-EntryString -Entry $Plan -Key 'id'
@@ -41,7 +41,7 @@ function Get-WinstCompanionUpdateInfo {
             $unchangedMainHash = Get-EntryString -Entry $Plan -Key 'remoteFreshHash'
         }
         $plans = @(Get-WinstPackageFilePlans -Context $Context -Index $indexRead.Index -Id $id -ManifestOrigin (Get-EntryString -Entry $Plan -Key 'manifestOrigin') -Files $files `
-            -FreshMain:$packageVersion -UnchangedMainHash $unchangedMainHash)
+            -Browser:(Get-EntryBool $download 'browser') -FreshMain:$packageVersion -UnchangedMainHash $unchangedMainHash)
     } catch {
         $result.Error = $_.Exception.Message
         return $result
@@ -54,7 +54,7 @@ function Get-WinstCompanionUpdateInfo {
     if ($ledgerRead.Error -and -not $ledgerRead.Reset) { $result.Error = [string]$ledgerRead.Error; return $result }
     $ledger = Get-WinstInstalledApp -State $ledgerRead.State -Id $id
     $installDir = Get-EntryString -Entry $ledger -Key 'installDir'
-    $previousRules = Get-EntryValue -Entry $ledger -Key 'appliedFileRules' -Default $null
+    $previousRules = Get-EntryValue -Entry $ledger -Key 'appliedFileRules'
     $installedFiles = Get-EntryValue -Entry $ledger -Key 'appliedFileVersions'
     for ($i = 1; $i -lt $plans.Count; $i++) {
         $name = Get-EntryString -Entry $plans[$i] -Key 'Name'

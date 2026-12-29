@@ -11,14 +11,14 @@ function Get-ManifestFileKey {
     param([string]$Name)
 
     if (-not $Name) { return '' }
-    $key = ([string]$Name).Replace('/', '__')
+    $key = $Name.Replace('/', '__')
     if (Test-WinstSafePathSegment -Name $key) { return $key }
 
     # 源名里可能带 `\`、`.`、`..`、`:`（用户可以手输，共享的 sources.json 也可能被改写）：
     # 这种名字绝不能拼进路径，退化成稳定的哈希键（同一来源每次得到同一个键）。
     try {
         $sha = [Security.Cryptography.SHA256]::Create()
-        $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes([string]$Name))).Replace('-', '').ToLowerInvariant()
+        $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Name))).Replace('-', '').ToLowerInvariant()
         return ('unsafe-' + $hash.Substring(0, 32))
     } catch {
         return ''

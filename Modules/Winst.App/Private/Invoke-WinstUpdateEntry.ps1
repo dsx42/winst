@@ -62,8 +62,8 @@ function Invoke-WinstUpdateEntry {
     $probeMethod = ''
     $probeDetected = $null
     if ($probeEntry) {
-        $probePlan = Get-EntryValue -Entry $probeEntry -Key 'Plan' -Default $null
-        $probeMethod = Get-EntryString -Entry (Get-EntryValue -Entry $probePlan -Key 'detect' -Default $null) -Key 'method'
+        $probePlan = Get-EntryValue -Entry $probeEntry -Key 'Plan'
+        $probeMethod = Get-EntryString -Entry (Get-EntryValue -Entry $probePlan -Key 'detect') -Key 'method'
         if (@('registry', 'appx') -contains $probeMethod) {
             $probe = Get-WinstDetectedVersion -Context $Context -Plan $probePlan -InstallDir (Get-EntryString -Entry $ledger -Key 'installDir')
             if (-not [bool]$probe.QuerySucceeded) {
@@ -100,7 +100,8 @@ function Invoke-WinstUpdateEntry {
 
     # 台账与系统记录不一致时先把台账改对，否则会陷入死循环：
     # 列表页读台账版本（说可更新）→ 执行按系统记录判定（说已是最新）→ 回列表台账没变（又说可更新）。
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
     $installedVersionUnknown = (-not $installedVersion -or $installedVersion -ieq 'unknown')
     $ledgerVersion = Get-EntryString -Entry $ledger -Key 'version'
     if ($installedVersionUnknown -and @('registry', 'appx') -contains $probeMethod -and -not $dryRun) {

@@ -6,6 +6,7 @@ function Invoke-WinstAppInstall {
         安装（或仅下载）单个软件：检测 → 下载 → 解压 / 安装 → 复制改名 → 环境 → 命令 → 检测 → 台账。
     .DESCRIPTION
         按七个阶段执行；`download` 类条目只下载不安装、不写台账。
+        -Prepare 仅做安装决策和取包规划，正式执行时重新读取台账、缓存与任务。
         软件包由 FluxDown 取包；缺少可用服务与 CLI 时允许直接 HTTP 引导下载引擎。
         `versionFromPackage` 条目在「本机已装、软件源里又拿不到版本号」时不直接跳过：先取包，
         再按包内文件信息得到的版本补做决策矩阵。
@@ -15,7 +16,8 @@ function Invoke-WinstAppInstall {
         同样跳过阶段 ④，只有**首次安装**才补齐缺失项（已存在的保持不动）；
         `-ForceSystemItems` 强制完整落地（覆盖已存在项），忽略配置。
     .OUTPUTS
-        @{ Ok; Skipped; Preview; Cancelled; Message; Version; Error; Network }
+        @{ Ok; Skipped; Preview; Cancelled; Message; Version; Error; Network; Downloaded }
+        准备下载时另含 MainKey、Files 和 Tools，供调用方登记目标及引擎所需的文件。
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
@@ -30,7 +32,8 @@ function Invoke-WinstAppInstall {
         [switch]$Quiet,
         [switch]$FilesOnly,
         [switch]$ForceSystemItems,
-        [switch]$CompanionOnly
+        [switch]$CompanionOnly,
+        [switch]$Prepare
     )
 
     $result = @{
@@ -45,8 +48,9 @@ function Invoke-WinstAppInstall {
         Downloaded = $false
     }
 
-    $dryRun = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).DryRun)
-    $offline = [bool]((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Offline)
+    $options = Get-WinstState -Name WinstOptions
+    $dryRun = $options -and $options.DryRun
+    $offline = $options -and $options.Offline
 
     # —— 初始化：id / 类型 / 版本 / 目录 / 取包判定 / 台账 ——
     $packageLock = $null
@@ -57,7 +61,8 @@ function Invoke-WinstAppInstall {
             try { $packageLock = Enter-WinstPackageLock -PkgDir $Context.PkgDir -Id (Get-EntryString -Entry $Plan -Key 'id') }
             catch { $result.Error = $_.Exception.Message; return $result }
         }
-        $info = Initialize-WinstInstallContext -Context $Context -Plan $Plan -DownloadOnly:$DownloadOnly -RequireCurrent:$RequireCurrent -Quiet:$Quiet
+        if ($Prepare) { $Quiet = $true }
+        $info = Initialize-WinstInstallContext -Context $Context -Plan $Plan -SourceName $SourceName -DownloadOnly:$DownloadOnly -RequireCurrent:$RequireCurrent -Quiet:$Quiet
         if ($info.Error) { $result.Error = [string]$info.Error; return $result }
         $Plan = $info.Plan
         $id = [string]$info.Id
@@ -79,13 +84,43 @@ function Invoke-WinstAppInstall {
 
         $null = Set-WinstState -Name WinstInstallingAppIds -Value ($previousInstallingIds + @($id))
         $decision = Resolve-WinstInstallDecision -Context $Context -Plan $Plan -Type $type -Install $install -InstallDir $installDir `
-            -Id $id -DisplayName $displayName -Version $version -Result $result -Quiet:$Quiet -Force:$Force -DryRun:$dryRun -Offline:$offline `
+            -Id $id -DisplayName $displayName -Version $version -Result $result -Quiet:$Quiet -Force:$Force -DryRun:$dryRun -Offline:$offline -Prepare:$Prepare `
             -PlanFreshState $planFreshState -CompanionDownloadCount $companionDownloadCount `
             -CompanionsOnly:$companionsOnly -PrimaryFilePlan $plans[0] -IsDownloadType:$isDownloadType -Ledger $ledger -SourceName $SourceName
         if ($decision.Return) { return $decision.Result }
         $deferVersionDecision = [bool]$decision.Defer
         $companionOnlyUpdate = [bool]$decision.CompanionOnly
         $detected = [string]$decision.Detected
+
+        # 仅补附件时，历史失败目录或待恢复任务不能让已命中的主包重新取址、触发重装。
+        $fillCompanions = $isDownloadType -and $needDownload -and -not $RequireCurrent
+        if (($companionOnlyUpdate -or $fillCompanions) -and -not $plans[0]['NeedDownload']) {
+            $plans[0]['KeepCachedMain'] = $true
+        }
+
+        if ($Prepare) {
+            if ($CompanionOnly -and -not $companionOnlyUpdate) {
+                $result.Error = '确认后安装计划已变化，请重新确认安装范围。'
+                return $result
+            }
+            if (-not $dryRun -and -not $offline) {
+                $planned = Add-WinstDownloadPlan -Context $Context -Info $info -SourceName $SourceName `
+                    -RequireCurrent:$RequireCurrent -Bootstrap:($id -ceq (Get-WinstDownloadEngineId))
+                if (-not $planned.Ok) {
+                    $result.Error = [string]$planned.Error
+                    $result.Network = [bool]$planned.Network
+                    return $result
+                }
+                # 引擎有独立包锁，不持有目标锁去解析其它条目。
+                $packageLock.Dispose()
+                $packageLock = $null
+                $result.MainKey = $planned.MainKey
+                $result.Files = $planned.Files
+                $result.Tools = @(Add-WinstInstallEngines -Context $Context -Info $info -Planned $planned -CompanionOnly:$companionOnlyUpdate)
+            }
+            $result.Ok = $true
+            return $result
+        }
 
         # 版本号取自主包文件信息的条目：版本号要等包到手才知道，预览也说不清装哪个版本
         if ($dryRun -and $deferVersionDecision) {
@@ -185,13 +220,13 @@ function Invoke-WinstAppInstall {
             $checkDirs = @()
             if ($type -eq 'installer') {
                 # 安装版进程归属按当前产品规则确认，旧台账可能保留名称相近软件的目录。
-                $currentDir = (Resolve-WinstActualInstallDir -Plan $Plan -AssumedDir '').Dir
+                $currentDir = (Resolve-WinstActualInstallDir -Plan $Plan).Dir
                 if ($currentDir) { $checkDirs += $currentDir }
             } elseif ($ledger) {
                 $ledgerDir = Get-EntryString -Entry $ledger -Key 'installDir'
                 if ($ledgerDir) { $checkDirs += $ledgerDir }
             }
-            $nonInteractive = [bool](((Get-WinstState -Name WinstOptions) -and (Get-WinstState -Name WinstOptions).Yes) -or (Test-WinstInputRedirected))
+            $nonInteractive = ($options -and $options.Yes) -or (Test-WinstInputRedirected)
             $runningCheck = Confirm-WinstAppNotRunning -Plan $Plan -InstallDir $installDir -ExtraDirs $checkDirs `
                 -Kill:$KillRunning -NonInteractive:$nonInteractive -Quiet:$Quiet
             if (-not $runningCheck.Ok) {
@@ -215,7 +250,7 @@ function Invoke-WinstAppInstall {
             'companionOnly' { }
             'portable' {
                 $payload = Install-WinstPortablePayload -Context $Context -Plan $Plan -Install $install -InstallDir $installDir `
-                    -PrimaryPath $primaryPath -Overwrite:$Overwrite -Keep $Keep -Quiet:$Quiet -Installed:([bool]($ledger -or $detected)) -Offline:$offline
+                    -PrimaryPath $primaryPath -Overwrite:$Overwrite -Keep $Keep -Quiet:$Quiet -Installed:($ledger -or $detected) -Offline:$offline
                 if (-not $payload.Ok) { $result.Error = [string]$payload.Error; return $result }
                 $restoreItems = $payload['RestoreItems']
                 $postInstallCopyApplied = Get-EntryBool -Entry $payload -Key 'PostInstallCopyApplied'

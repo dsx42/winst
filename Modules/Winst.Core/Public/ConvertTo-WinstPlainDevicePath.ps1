@@ -13,16 +13,15 @@ function ConvertTo-WinstPlainDevicePath {
     #>
     param([string]$Path)
 
-    $text = [string]$Path
-    if (-not $text) { return '' }
-    if ($text.StartsWith('\\?\UNC\', [StringComparison]::OrdinalIgnoreCase)) {
-        return ('\\' + $text.Substring(8))
+    if (-not $Path) { return '' }
+    if ($Path.StartsWith('\\?\UNC\', [StringComparison]::OrdinalIgnoreCase)) {
+        return ('\\' + $Path.Substring(8))
     }
     # 只剥「后面确实跟着盘符」的设备前缀；`\\?\Volume{...}` / `\\?\GLOBALROOT\...` 保持原样，
     # 否则会被当成相对路径拼到当前目录下（既判错受保护目录，也可能指向完全不同的位置）。
-    if ($text.StartsWith('\\?\', [StringComparison]::Ordinal) -or $text.StartsWith('\\.\', [StringComparison]::Ordinal)) {
-        $rest = $text.Substring(4)
+    if ($Path.StartsWith('\\?\', [StringComparison]::Ordinal) -or $Path.StartsWith('\\.\', [StringComparison]::Ordinal)) {
+        $rest = $Path.Substring(4)
         if ($rest -match '^[A-Za-z]:([\\/]|$)') { return $rest }
     }
-    return $text
+    return $Path
 }

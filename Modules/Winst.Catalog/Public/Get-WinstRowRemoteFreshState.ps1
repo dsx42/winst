@@ -12,5 +12,5 @@ function Get-WinstRowRemoteFreshState {
 
     $chosen = Get-WinstRowBestPlanEntry -Row $Row
     if (-not $chosen -or -not $chosen['Plan']) { return '' }
-    return ([string](Get-EntryString -Entry $chosen['Plan'] -Key 'remoteFresh'))
+    return (Get-EntryString -Entry $chosen['Plan'] -Key 'remoteFresh')
 }

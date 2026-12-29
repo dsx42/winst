@@ -17,7 +17,7 @@ function Test-CompiledMatchRule {
                 return $regex.IsMatch($Text)
             }
         }
-        return [regex]::IsMatch([string]$Text, [string]$Rule.Pattern, [Text.RegularExpressions.RegexOptions]::None, [timespan]::FromSeconds(1))
+        return [regex]::IsMatch($Text, [string]$Rule.Pattern, [Text.RegularExpressions.RegexOptions]::None, [timespan]::FromSeconds(1))
     } catch {
         throw ('匹配规则执行失败或超时（{0}，{1}）：{2}' -f $Rule.Kind, $Rule.Source, $_.Exception.Message)
     }

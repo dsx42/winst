@@ -15,7 +15,7 @@ function Get-WinstUpdateVerdict {
         [bool]$VersionFromPackage,
         [string]$RemoteFresh,
         [switch]$ForPackage,
-        [string]$BestSource = ''
+        [string]$BestSource
     )
 
     if ($CurrentVersion -ieq 'unknown') { $CurrentVersion = '' }
@@ -32,8 +32,7 @@ function Get-WinstUpdateVerdict {
         if (-not $BestVersion) { return @{ State = 'unknown'; Hint = '无法读取缓存安装包版本'; HasUpdate = $false } }
         if (-not $ForPackage -and -not $CurrentVersion) { return @{ State = 'unknown'; Hint = '无法读取本机版本'; HasUpdate = $false } }
         if ($ForPackage -and $CurrentVersion) { return @{ State = 'latest'; Hint = ''; HasUpdate = $false } }
-    }
-    if (-not $ForPackage -and -not $CurrentVersion) {
+    } elseif (-not $ForPackage -and -not $CurrentVersion) {
         return @{ State = 'update'; Hint = '↑ 本机版本未知，可按软件源定义更新'; HasUpdate = $true }
     }
 

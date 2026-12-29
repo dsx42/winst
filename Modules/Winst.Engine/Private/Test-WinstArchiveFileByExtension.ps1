@@ -11,6 +11,6 @@ function Test-WinstArchiveFileByExtension {
     #>
     param([string]$Path)
 
-    $ext = [IO.Path]::GetExtension([string]$Path).TrimStart('.').ToLowerInvariant()
+    $ext = [IO.Path]::GetExtension($Path).TrimStart('.').ToLowerInvariant()
     return (@('7z', 'zip', 'tar', 'gz', 'tgz', 'xz', 'bz2', 'rar', 'cab') -contains $ext)
 }

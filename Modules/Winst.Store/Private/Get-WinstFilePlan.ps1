@@ -10,6 +10,7 @@ function Get-WinstFilePlan {
     #>
     param(
         [hashtable]$Context,
+        [string]$Id,
         $File,
         [string]$ManifestOrigin,
         [int]$FileIndex,
@@ -17,6 +18,8 @@ function Get-WinstFilePlan {
         $Entry,
         [switch]$Offline,
         [switch]$CanCheckRemote,
+        [switch]$Browser,
+        $ResolvedChecksum,
         [switch]$FreshMain,
         [switch]$RequireCurrent,
         [string]$FreshMainReason,
@@ -34,7 +37,11 @@ function Get-WinstFilePlan {
 
     $plan = New-WinstFilePlanEntry -File $File -Url $url -Name $name -FileIndex $FileIndex
 
+    $plan['Id'] = $Id
+    $plan['FileIndex'] = $FileIndex
     $plan['ManifestOrigin'] = $ManifestOrigin
+    $plan['RequireCurrent'] = [bool]$RequireCurrent
+    if ($ResolvedChecksum) { $plan['ResolvedChecksum'] = $ResolvedChecksum }
     if (-not $name -or -not $url) {
         $plan['Reason'] = '下载信息不完整（文件名不合法或地址为空）'
         return $plan
@@ -47,8 +54,9 @@ function Get-WinstFilePlan {
     if ($refresh.Invalid) {
         $plan['Notice'] = ('软件源里的 refresh 取值「{0}」无法识别，已按 auto 处理' -f $refresh.Raw)
     }
-    if (@(Get-EntryArray -Entry $File -Key 'compareInvalid').Count -gt 0) {
-        $plan['Notice'] = ('软件源里的 compare 取值「{0}」无法识别，已按 auto 处理' -f ((Get-EntryArray -Entry $File -Key 'compareInvalid') -join '、'))
+    $compareInvalid = @(Get-EntryArray -Entry $File -Key 'compareInvalid')
+    if ($compareInvalid.Count -gt 0) {
+        $plan['Notice'] = ('软件源里的 compare 取值「{0}」无法识别，已按 auto 处理' -f ($compareInvalid -join '、'))
     }
 
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
@@ -79,7 +87,7 @@ function Get-WinstFilePlan {
             return $plan
         }
         # 新来源的摘要须独立取得，旧来源的 HTTP 基线和校验文件指纹都不能作证。
-        $meta = Get-WinstFileMeta -Entry $null -FileName $name
+        $meta = Get-WinstFileMeta -FileName $name
     }
 
     if ($Offline) {
@@ -158,9 +166,19 @@ function Get-WinstFilePlan {
         return $plan
     }
 
-    # 只读视图和预览只使用匹配的缓存摘要，不触发校验文件网络请求。
-    $expected = Get-WinstExpectedHash -Context $Context -FileName $name -FileDecl $File -Offline:(-not $CanCheckRemote) `
-        -CachedMeta $meta -FileUrl $url -FileVersion ([string]$plan['FileVersion']) -IgnoreCachedHash:(($RequireCurrent -or $verifyOrigin -or $wantChecksum) -and $CanCheckRemote)
+    $expected = $ResolvedChecksum
+    if (-not $expected) {
+        # 点击地址及校验文件可能共用临时参数，失去浏览器会话时只复用匹配的摘要。
+        $defer = $CanCheckRemote -and $declaredHashFile -and -not $paste -and ($Browser -or (Get-EntryBool $File 'urlFromClick')) -and
+            $null -eq (Get-WinstPageSessionHeaders -Context $Context -SourceName $ManifestOrigin -Id $Id -Index $FileIndex -Url $url)
+        $expected = Get-WinstExpectedHash -Context $Context -FileName $name -FileDecl $File -Offline:(-not $CanCheckRemote) -DeferRemote:$defer `
+            -CachedMeta $meta -FileUrl $url -FileVersion ([string]$plan['FileVersion']) -IgnoreCachedHash:(($RequireCurrent -or $verifyOrigin -or $wantChecksum) -and $CanCheckRemote)
+    }
+    if ($expected['Refresh']) {
+        $plan['NeedDownload'] = $true
+        $plan['Reason'] = $expected.Error
+        return $plan
+    }
     if (-not $expected.Ok) {
         # 无法取得声明的校验信息时，缓存不能被视为已验证；交给下载 / 校验阶段明确报错。
         $plan['NeedDownload'] = $true
@@ -184,7 +202,7 @@ function Get-WinstFilePlan {
     if (-not $plan['NeedDownload'] -and $CanCheckRemote -and -not $compareInfo.IsDefault -and
             @($compareInfo.Criteria | Where-Object { $_ -ne 'checksum' }).Count -gt 0) {
         Set-WinstFileValidatorDecision -Criteria $compareInfo.Criteria -Plan $plan -Context $Context -Meta $meta -Refresh $refresh `
-            -Name $name -Target $target -HasLastChecked:$false -AgeHours 0 -ChecksumVerified
+            -Name $name -Target $target -ChecksumVerified
     }
     return $plan
 }

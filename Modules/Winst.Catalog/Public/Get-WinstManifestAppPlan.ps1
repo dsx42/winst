@@ -13,8 +13,8 @@ function Get-WinstManifestAppPlan {
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
         [Parameter(Mandatory = $true)][string]$Id,
-        [string]$PreferSource = '',
-        [string]$RequiredSource = '',
+        [string]$PreferSource,
+        [string]$RequiredSource,
         [switch]$LiveResolve
     )
 
