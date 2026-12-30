@@ -2,13 +2,16 @@
 
 function Set-WinstDeferredDownloads {
     # 一个批次共用一个缓存根目录。文件身份已去重，但同一 id 的同名文件只能共用一个任务位置。
-    param($Batch, $Active)
+    param($Batch, $Active, [switch]$Direct)
 
     foreach ($key in $Active.Sessions.Keys) {
         $session = $Active.Sessions[$key]
         $id = $session.Id
         $name = $session.Name
-        if (-not $Active.Locations[$id][$name].Conflict) { continue }
+        if ($Active.Locations[$id][$name].Conflict) {
+            # 同名冲突必须按原顺序取用，不能因已粘贴直链而提前。
+            $session['Priority'] = $false
+        } elseif (-not $Direct -or $session.Bootstrap) { continue }
 
         $session.Deferred = $true
         $session.Remaining = $Active.Files[$key]

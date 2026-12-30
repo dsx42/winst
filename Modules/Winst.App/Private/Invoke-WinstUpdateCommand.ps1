@@ -66,7 +66,9 @@ function Invoke-WinstUpdateCommand {
     }
 
     Write-Section 'update'
-    if ($filesOnly) {
+    if ($downloadOnly) {
+        Write-Host '  只下载更新包，不安装。' -ForegroundColor DarkGray
+    } elseif ($filesOnly) {
         Write-Host '  仅更新文件：环境变量 / PATH 保持原样，快捷方式只修正不新建' -ForegroundColor DarkYellow
     } elseif ($forceSystemItems) {
         Write-Host '  完整更新：按软件源里的定义写入 / 覆盖环境变量、PATH 项与快捷方式' -ForegroundColor DarkYellow

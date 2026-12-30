@@ -10,7 +10,9 @@ function Add-WinstToolDownload {
     param([hashtable]$Context, [string]$Id, [switch]$Installed)
 
     if ((Get-WinstState -Name WinstInstallingAppIds) -ccontains $Id) { return }
-    $prepared = (Get-WinstState -Name WinstDownloadBatch).PreparedTools
+    $batch = Get-WinstState -Name WinstDownloadBatch
+    if (-not $batch.PasteIds.Contains($Id)) { return }
+    $prepared = $batch.PreparedTools
     if ($prepared.Contains($Id)) { return $prepared[$Id] }
     $prepared[$Id] = $null
     try {

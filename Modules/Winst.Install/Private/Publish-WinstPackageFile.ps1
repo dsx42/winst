@@ -51,7 +51,16 @@ function Publish-WinstPackageFile {
         if ($Recover -and $Download['NeedsHash']) {
             return @{ Ok = $false; Network = $false; Action = 'Continue'; Error = ('{0} 未下载完成。' -f $name) }
         }
-        if (-not $Recover) { $path = Reject-WinstPackageDownload -Download $Download -DestDir $DestDir }
+        if (-not $Recover) {
+            $path = Reject-WinstPackageDownload -Download $Download -DestDir $DestDir
+            # 服务任务保留原文件，本地下载将整个工作目录移到失败目录。
+            if (-not $record) { $path = Join-WinstPath $path (Split-Path -Leaf $Download.Path) }
+            # 只有本次下载实测出了与来源不符的摘要，才允许从头再取一次。
+            if (-not $check.Ok -and $check.ExpectedHash -and $check.ActualHash) {
+                return @{ Ok = $false; Network = $false; Action = 'Redownload'; Error = $reason
+                    Mismatch = $check; Path = $path }
+            }
+        }
         return @{ Ok = $false; Network = $false; Action = 'Redownload'; Error = ('{0} 校验失败：{1}。文件保留在 {2}' -f $name, $reason, $path) }
     }
     if ($CheckOnly) { return @{ Ok = $true } }

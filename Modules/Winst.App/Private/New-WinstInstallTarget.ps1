@@ -23,8 +23,8 @@ function New-WinstInstallTarget {
 
     $result = @{
         Ok = $false; Skipped = $false; Cancelled = $false; Network = $false
-        Message = ''; Error = ''; Source = ''
-        # 失败原因是否已由本函数就地打印过：调用方据此决定要不要再报一次汇总
+        Message = ''; Error = ''; Source = ''; Preview = $false
+        # 选源失败时已给出具体提示，批次无需重复打印
         FailureShown = $false
     }
 
@@ -125,29 +125,25 @@ function New-WinstInstallTarget {
             $result.Error = $_.Exception.Message
             return $target
         }
-        Show-WinstPlanDetail -Context $Context -Plan $plan -SourceName $sourceName -StateRead $stateRead -Ledger $ledgerNow -IsUpgrade:$isUpgrade -UseCacheVersion:$offline
+        # 需要逐项确认时先给用户看计划。已确认的目标等执行到该项再展示。
+        $detail = @{
+            Plan = $plan; SourceName = $sourceName; IsUpgrade = $isUpgrade; UseCacheVersion = $offline
+            DownloadOnly = $downloadMode; Dependencies = $depSteps
+        }
         if ($isDownloadPlan) {
-            Write-Host '    这是「仅下载软件包」类型的软件：只下载软件包到安装包位置，不安装到电脑。' -ForegroundColor DarkGray
             $ignoredOptions = @()
             if ($Force) { $ignoredOptions += '--force' }
             if ($Overwrite) { $ignoredOptions += '--overwrite' }
             if (@($Keep).Count -gt 0) { $ignoredOptions += '--keep' }
-            if ($ignoredOptions.Count -gt 0) {
-                if (Test-WinstMenuMode) {
-                    Write-Host '    提示: 仅下载软件包的软件只有「下载软件包」这一步，安装类选项已忽略。' -ForegroundColor DarkYellow
-                } else {
-                    Write-Host ('    提示: 仅下载软件包的软件不适用 {0}，已忽略。' -f ($ignoredOptions -join ' / ')) -ForegroundColor DarkYellow
-                }
+            $detail['IgnoredOptions'] = $ignoredOptions
+        }
+        if ($Yes) {
+            $target['Detail'] = $detail
+        } else {
+            Show-WinstPlanDetail -Context $Context @detail -StateRead $stateRead
+            if ($FilesOnly -and -not $downloadMode) {
+                Write-Host '    仅更新文件：环境变量 / PATH 保持原样；快捷方式只修正不新建' -ForegroundColor DarkYellow
             }
-        }
-
-        if ($FilesOnly) {
-            Write-Host '    仅更新文件：环境变量 / PATH 保持原样；快捷方式只修正不新建' -ForegroundColor DarkYellow
-        }
-
-        if ($depSteps.Count) {
-            $depParts = foreach ($step in $depSteps) { '{0}（{1}）' -f $step.Name, $step.ActionText }
-            Write-Host ('    依赖: 将一并处理 {0}' -f ($depParts -join '、')) -ForegroundColor DarkYellow
         }
 
         # 版本相同但配套文件有变化 → 先提示「附加文件有更新」，确认后只更新这些文件
@@ -160,15 +156,10 @@ function New-WinstInstallTarget {
         }
         $companionOnlyPrompt = ($companionInfo -and $companionInfo.CompanionsOnly)
 
-        if ($fromPackage -and -not $offline) {
-            $targetText = Get-WinstRemoteFreshTargetText -Fresh $snap.RemoteFresh -FallbackVersion $planVersion
-            Write-Host ('    上次刷新软件源：{0}' -f $targetText) -ForegroundColor DarkGray
-        }
-
         if (-not $Yes) {
             $confirm = Show-WinstInstallTargetConfirm -Row $Row -ActionText $actionText -PlanVersion $planVersion `
                 -InstalledVersion $installedVersion -IsUpgrade $isUpgrade -CompanionOnlyPrompt $companionOnlyPrompt `
-                -CompanionInfo $companionInfo -FilesOnly:$FilesOnly
+                -CompanionInfo $companionInfo -FilesOnly:($FilesOnly -and -not $downloadMode)
             if ($confirm.Refresh) {
                 if (Invoke-WinstSoftwareSourceRefresh -Context $Context -Id $planId) {
                     $rowById = Get-WinstCatalogRowMap -Context $Context

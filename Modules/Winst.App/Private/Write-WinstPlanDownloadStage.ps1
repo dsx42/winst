@@ -5,7 +5,7 @@ function Write-WinstPlanDownloadStage {
     .SYNOPSIS
         ① 下载段：每个文件的地址 / 落位 / 校验，以及安装包保存位置。
     #>
-    param($Plan, [hashtable]$View)
+    param($Plan, [hashtable]$View, [switch]$DownloadOnly)
 
     $download = Get-EntryValue -Entry $Plan -Key 'download'
     $downloadLines = @()
@@ -24,7 +24,7 @@ function Write-WinstPlanDownloadStage {
             $downloadLines += ('下载地址: {0}' -f $url)
         }
         $dest = Get-EntryString -Entry $file -Key 'dest'
-        if ($dest -and -not $View.IsDownloadType) {
+        if ($dest -and -not $DownloadOnly -and -not $View.IsDownloadType) {
             $destFull = $dest
             if ($View.InstallDir -and -not [IO.Path]::IsPathRooted($dest)) { $destFull = Join-WinstPath $View.InstallDir $dest }
             if (Get-EntryBool -Entry $file -Key 'extract') {
@@ -33,10 +33,16 @@ function Write-WinstPlanDownloadStage {
                 $downloadLines += ('安装后放到: {0}' -f $destFull)
             }
         }
-        $hashFrom = (Get-EntryString -Entry $file -Key 'hashFrom')
+        $hash = (Get-EntryString $file 'hash').Trim()
+        if ($hash) {
+            $algorithm = Get-HashAlgorithmFromDigestLength -Length $hash.Length
+            if (-not $algorithm) { $algorithm = '未知算法' }
+            $downloadLines += ('下载后校验: {0} {1}' -f $algorithm, $hash)
+            continue
+        }
+        $hashFrom = Get-EntryString $file 'hashFrom'
         if (-not $hashFrom) { $hashFrom = 'sha256sums' }
-        try { $hashRule = Get-WinstHashRule -Kind $hashFrom } catch { $hashRule = $null }
-        $verifyText = Get-FileVerifyText -File $file -HashRule $hashRule
+        $verifyText = Get-FileVerifyText -File $file -HashRule (Get-WinstHashRule -Kind $hashFrom)
         if ($verifyText) { $downloadLines += $verifyText }
     }
     if ($View.PkgTarget) { $downloadLines += ('保存到: {0}' -f ($View.PkgTarget + '\')) }

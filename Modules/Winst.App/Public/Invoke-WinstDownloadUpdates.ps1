@@ -17,9 +17,7 @@ function Invoke-WinstDownloadUpdates {
         [Parameter(Mandatory = $true)][hashtable]$Context,
         $Items,
         [switch]$Download,
-        [switch]$Retry,
-        # 批量更新精简常规日志，手动取址保留进度。
-        [switch]$Batch
+        [switch]$Retry
     )
 
     $targets = @($Items)
@@ -31,43 +29,44 @@ function Invoke-WinstDownloadUpdates {
     $packageNoun = '安装包'
     if ($downloadOnlyBatch) { $packageNoun = '软件包' }
 
-    Write-Host ''
-    if ($Download) {
-        Write-Host ('  以下 {0} 个{1}将被下载（只放进安装包位置，不安装）：' -f $targets.Count, $packageNoun) -ForegroundColor Cyan
-    } else {
-        Write-Host ('  以下 {0} 个{1}可以更新：' -f $targets.Count, $packageNoun) -ForegroundColor Cyan
-    }
-    $index = 0
-    foreach ($item in $targets) {
-        $index++
-        # 版本号取自主包文件信息的条目：缓存里那份的版本不代表软件源当前这一份 → 一律重新取包
-        $freshRow = Test-WinstRowVersionFromPackage -Row $item['Row']
-        $targetText = [string]$item['BestVersion']
-        $sourceText = [string]$item['BestSource']
-        if ($freshRow) {
-            # 与检查更新同一判据：远端无新包时缓存里
-            # 那份就是远端当前这份，目标直接写它的版本；远端有新包直说；没比出结论则如实说明
-            $sourceText = ''
-            $targetText = Get-WinstRemoteFreshTargetText -Fresh (Get-WinstRowRemoteFreshState -Row $item['Row']) -FallbackVersion $targetText
-        } elseif (-not $targetText) {
-            $targetText = '未知'
-        }
-        Write-Host ('    {0}) {1}' -f $index, [string]$item['DisplayName']) -NoNewline -ForegroundColor White
-        Write-Host ('    {0} {1}  →  {2}' -f $packageNoun, [string]$item['CacheVersionText'], $targetText) -NoNewline -ForegroundColor Gray
-        if ($sourceText) { Write-Host ('（来自 {0}）' -f $sourceText) -NoNewline -ForegroundColor DarkGray }
-        Write-Host ''
-    }
-    Write-Host ('  只更新{0}，不会安装 / 改动电脑上的软件。' -f $packageNoun) -ForegroundColor DarkGray
-    $confirmPrompt = ('  确认下载{0}？(y/N)' -f $packageNoun)
-    if (-not $Download) {
-        if ($downloadOnlyBatch) { $confirmPrompt = '  确认更新全部软件包？(y/N)' }
-        else { $confirmPrompt = '  确认下载全部更新包？(y/N)' }
-    }
     $options = Get-WinstState -Name WinstOptions
-    $yes = $options -and $options.Yes
-    if (-not $yes -and -not (Read-WinstConfirm -Prompt $confirmPrompt -Default 'n')) {
-        Write-Host '  已取消。' -ForegroundColor DarkGray
-        return
+    if (-not ($options -and $options.Yes)) {
+        Write-Host ''
+        if ($Download) {
+            Write-Host ('  以下 {0} 个{1}将被下载（只放进安装包位置，不安装）：' -f $targets.Count, $packageNoun) -ForegroundColor Cyan
+        } else {
+            Write-Host ('  以下 {0} 个{1}可以更新：' -f $targets.Count, $packageNoun) -ForegroundColor Cyan
+        }
+        $index = 0
+        foreach ($item in $targets) {
+            $index++
+            # 版本号取自主包文件信息的条目：缓存里那份的版本不代表软件源当前这一份 → 一律重新取包
+            $freshRow = Test-WinstRowVersionFromPackage -Row $item['Row']
+            $targetText = [string]$item['BestVersion']
+            $sourceText = [string]$item['BestSource']
+            if ($freshRow) {
+                # 与检查更新同一判据：远端无新包时缓存里
+                # 那份就是远端当前这份，目标直接写它的版本；远端有新包直说；没比出结论则如实说明
+                $sourceText = ''
+                $targetText = Get-WinstRemoteFreshTargetText -Fresh (Get-WinstRowRemoteFreshState -Row $item['Row']) -FallbackVersion $targetText
+            } elseif (-not $targetText) {
+                $targetText = '未知'
+            }
+            Write-Host ('    {0}) {1}' -f $index, [string]$item['DisplayName']) -NoNewline -ForegroundColor White
+            Write-Host ('    {0} {1}  →  {2}' -f $packageNoun, [string]$item['CacheVersionText'], $targetText) -NoNewline -ForegroundColor Gray
+            if ($sourceText) { Write-Host ('（来自 {0}）' -f $sourceText) -NoNewline -ForegroundColor DarkGray }
+            Write-Host ''
+        }
+        Write-Host ('  只更新{0}，不会安装 / 改动电脑上的软件。' -f $packageNoun) -ForegroundColor DarkGray
+        $confirmPrompt = ('  确认下载{0}？(y/N)' -f $packageNoun)
+        if (-not $Download) {
+            if ($downloadOnlyBatch) { $confirmPrompt = '  确认更新全部软件包？(y/N)' }
+            else { $confirmPrompt = '  确认下载全部更新包？(y/N)' }
+        }
+        if (-not (Read-WinstConfirm -Prompt $confirmPrompt -Default 'n')) {
+            Write-Host '  已取消。' -ForegroundColor DarkGray
+            return
+        }
     }
 
     $pending = @()
@@ -96,7 +95,6 @@ function Invoke-WinstDownloadUpdates {
                 continue
             }
 
-            Write-Host ''
             # 目标版本：版本号只能取自主包文件信息的条目（versionFromPackage）要等取包后才知道，
             # 标题按「最新版（取包后确认）」写——那种情况下 chosen.Version 也来自缓存里那份包，不能当目标版本
             $targetVersionText = [string]$chosen['Version']
@@ -111,8 +109,8 @@ function Invoke-WinstDownloadUpdates {
             } elseif (-not $targetVersionText) {
                 $targetVersionText = '最新版'
             }
-            Write-Host ('  —— {0} 更新{1}到 {2}（来自 {3}）——' -f $name, $packageNoun, $targetVersionText, [string]$chosen['Source']) -ForegroundColor Cyan
-            $pending += New-WinstDownloadTarget -Entry $chosen -RequireCurrent:$Retry -Quiet:$Batch
+            $title = '{0} 更新{1}到 {2}（来自 {3}）' -f $name, $packageNoun, $targetVersionText, [string]$chosen['Source']
+            $pending += New-WinstDownloadTarget -Entry $chosen -RequireCurrent:$Retry -Title $title
         } catch [System.Management.Automation.PipelineStoppedException] { throw
         } catch {
             $failed++
@@ -123,17 +121,9 @@ function Invoke-WinstDownloadUpdates {
     Invoke-WinstInstallBatch -Context $Context -Targets $pending
     foreach ($target in $pending) {
         $one = $target.Result
-        if ($one.Cancelled) {
-            $skipped++
-        } elseif ($one.Ok) {
-            $downloaded++
-            if ($one.Message) { Write-Host ('  {0}' -f $one.Message) -ForegroundColor Green }
-        } else {
-            $failed++
-            $reason = [string]$one.Error
-            if (-not $reason) { $reason = [string]$one.Message }
-            Write-Host ('  {0} 下载失败: {1}' -f $target.Parameters.Plan.id, $reason) -ForegroundColor Red
-        }
+        if ($one.Cancelled -or $one.Skipped) { $skipped++ }
+        elseif ($one.Ok) { $downloaded++ }
+        else { $failed++ }
     }
 
     Write-Host ''

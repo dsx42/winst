@@ -47,7 +47,7 @@
 
 `Ui` 只负责展示和输入。需要台账或软件源的页面由 `App` 或领域模块准备数据。`Install` 将 `Ui` 的 `New-WinstDownloadProgress` 生成的回调传给 `Engine`，详见[下载进度](install-flows.md#1-决策与取包)。
 
-使用 `source.thenPasteUrl` 时，`Catalog` 将中转页写入主包计划。`App` 用 `Invoke-WinstInstallBatch` 汇总已确认的目标，`Install` 准备任务并集中收集直链，`Net` 预检后由 `Engine` 传输。`App` 退出批次时清理临时直链。详见[批次流程](install-flows.md#需要粘贴直链的主包)和[下载任务与恢复](data-files.md#下载任务与恢复)。
+使用 `source.thenPasteUrl` 时，`Catalog` 将中转页写入主包计划。`App` 用 `Invoke-WinstInstallBatch` 筛选可能需要手动取址的目标，`Install` 只为这些目标提前准备任务并集中收集直链，`Net` 预检后由 `Engine` 传输。普通目标逐项检查、执行并报告结果。`App` 退出批次时清理临时直链。详见[批次流程](install-flows.md#需要粘贴直链的主包)和[下载任务与恢复](data-files.md#下载任务与恢复)。
 
 `Net` 按协议查询默认浏览器并生成 User-Agent。`Browser` 按实际启动的 Edge 生成独立标识。`Store` 和 `Catalog` 按来源、软件和文件匹配无头会话的下载请求头。
 

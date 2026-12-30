@@ -137,17 +137,19 @@ function Invoke-WinstPack {
             return $result
         }
         $pending = @()
-        $packageErrors = @()
+        $packageFailed = $false
         $outputs = New-WinstOrdinalDictionary -IgnoreCase
         foreach ($item in $plan) {
             $chosen = $item['PlanEntry']
             if (-not $chosen) {
-                $packageErrors += ('{0}: 没有可用的下载计划' -f $item['Id'])
+                $packageFailed = $true
+                Write-Host ('  失败: {0} 没有可用的下载计划' -f $item['Id']) -ForegroundColor Red
                 continue
             }
             $errorText = Get-EntryString -Entry $chosen['Plan'] -Key 'lastResolveError'
             if ($errorText) {
-                $packageErrors += ('{0}: {1}' -f $item['Id'], $errorText)
+                $packageFailed = $true
+                Write-Host ('  失败: {0}：{1}' -f $item['Id'], $errorText) -ForegroundColor Red
                 continue
             }
             # 一个套件目录只能登记一份软件包。补包之前检查来源、版本和完整文件声明。
@@ -163,23 +165,15 @@ function Invoke-WinstPack {
                 continue
             }
             $outputs[$id] = $chosen
-            $pending += New-WinstDownloadTarget -Entry $chosen -RequireCurrent -Quiet
+            $pending += New-WinstDownloadTarget -Entry $chosen -RequireCurrent -Title ('核对 {0} 的安装包' -f $id)
         }
 
         Invoke-WinstInstallBatch -Context $Context -Targets $pending
         foreach ($target in $pending) {
             $one = $target.Result
-            if ($one.Ok) {
-                if ($one.Downloaded) { Write-Host ('  {0}' -f $one.Message) -ForegroundColor Green }
-                continue
-            }
-            $errorText = [string]$one.Error
-            if (-not $errorText) { $errorText = [string]$one.Message }
-            if (-not $errorText) { $errorText = '无法确认安装包是最新版本' }
-            $packageErrors += ('{0}: {1}' -f $target.Parameters.Plan.id, $errorText)
+            if (-not $one.Ok -or $one.Cancelled -or $one.Skipped) { $packageFailed = $true }
         }
-        if ($packageErrors.Count) {
-            foreach ($errorText in $packageErrors) { Write-Host ('  失败: {0}' -f $errorText) -ForegroundColor Red }
+        if ($packageFailed) {
             $result.Error = '未能确认所有安装包为最新版本，已停止制作套件。'
             return $result
         }

@@ -13,7 +13,6 @@ function Invoke-WinstPackageDownloadLoop {
     if ($batch -and $batch.Started) { $deferred = $batch.Deferred[$Id] }
     $downloadedNames = @()
     $retries = @{}
-    $shownReasons = New-WinstOrdinalDictionary -IgnoreCase
     $downloadDir = Join-WinstPath $PkgDir 'winst-download'
     $ensureExtractEngine = -not $Inspect -and -not $Offline -and -not $Bootstrap
     $Bootstrap = $Bootstrap -or ($Id -ceq (Get-WinstDownloadEngineId))
@@ -144,14 +143,8 @@ function Invoke-WinstPackageDownloadLoop {
                         Error = $offlineError
                     }
                 }
-                # 刷新来源会重建下载计划，同一文件的下载原因未变时只提示一次。
-                $reason = $filePlan['Reason']
-                if (-not $Quiet -and $reason -and $shownReasons[$name] -cne $reason) {
-                    Write-Host ('    {0}: {1}' -f $name, $reason) -ForegroundColor DarkYellow
-                    $shownReasons[$name] = $reason
-                }
                 if (-not $retries.ContainsKey($fileSeq)) { $retries[$fileSeq] = @{ Attempts = 0 } }
-                if (-not $refreshChecksum -and -not (Get-EntryBool $filePlan.Decl 'thenPasteUrl') -and -not $Bootstrap -and -not $engineChecked -and (Get-WinstEngineExe -Context $Context -Id (Get-WinstDownloadEngineId))) {
+                if (-not $refreshChecksum -and -not $Bootstrap -and -not $engineChecked -and (Get-WinstEngineExe -Context $Context -Id (Get-WinstDownloadEngineId))) {
                     $engine = Confirm-WinstDownloadEngine -Context $Context -Quiet:$Quiet
                     if (-not $engine.Ok) {
                         return @{ Ok = $false; Error = ('下载引擎不可用：{0}' -f $engine.Error); Network = $true }
@@ -189,12 +182,7 @@ function Invoke-WinstPackageDownloadLoop {
                     return $received
                 }
             }
-            if ($received) {
-                $downloadedNames += $name
-                if (-not $Quiet -and $filePlan['ExpectedHash']) {
-                    Write-Host ('    {0} 的 {1} 摘要校验通过。' -f $name, $filePlan['ExpectedAlgorithm']) -ForegroundColor Gray
-                }
-            }
+            if ($received) { $downloadedNames += $name }
 
             if ($fileSeq -eq 0) {
                 $mainReady = $true

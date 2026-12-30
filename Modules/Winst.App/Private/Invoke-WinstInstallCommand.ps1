@@ -142,9 +142,6 @@ function Invoke-WinstInstallCommand {
     $networkFailed = [bool]$refresh.Network
     $executionFailed = $false
     $parameterFailed = $false
-    # 失败 / 跳过的原因：汇总只报条数，逐条原因在这里收好，结尾统一列出
-    $failureNotes = @()
-    $skipNotes = @()
 
     # id → 清单行 的索引一次建好：避免每个 id 都做一次全量子串扫描，
     # 也避免 N 个 id 各留一份全量缓存常驻。
@@ -155,8 +152,6 @@ function Invoke-WinstInstallCommand {
     $sourceLookup = @{}
     foreach ($id in $ids) {
         try {
-            Write-Section ('{0} {1}' -f $commandName, $id)
-
             $row = $null
             if ($rowById.Contains($id)) { $row = $rowById[$id] }
             if (-not $row) {
@@ -177,7 +172,7 @@ function Invoke-WinstInstallCommand {
                 if ($selected.Count -eq 0 -or -not $selected[0]['Ok'] -or -not $selected[0]['Plan']) {
                     $reason = '没有可用的安装计划'
                     if ($selected.Count -gt 0 -and [string]$selected[0]['Error']) { $reason = [string]$selected[0]['Error'] }
-                    $failureNotes += ('{0}: 指定软件源「{1}」不可用：{2}' -f $id, $sourceName, $reason)
+                    Write-Host ('  失败: {0} 指定软件源「{1}」不可用：{2}' -f $id, $sourceName, $reason) -ForegroundColor Red
                     $parameterFailed = $true
                     $failCount++
                     continue
@@ -194,7 +189,7 @@ function Invoke-WinstInstallCommand {
             $parameterFailed = $true
             if (Test-WinstNetworkException -Exception $_.Exception) { $networkFailed = $true }
             $failCount++
-            $failureNotes += ('{0}: {1}' -f $id, $_.Exception.Message)
+            Write-Host ('  失败: {0}：{1}' -f $id, $_.Exception.Message) -ForegroundColor Red
         }
     }
 
@@ -202,24 +197,14 @@ function Invoke-WinstInstallCommand {
     foreach ($target in $targets) {
         $one = $target.Result
         $targetRow = $target.Row
-        $id = [string]$targetRow['Id']
         if ($one.Cancelled) { $skipCount++; continue }
         if (-not $one.Ok) {
             $executionFailed = $true
             if ($one.Network) { $networkFailed = $true }
             $failCount++
-            # 原因已在批次中打印时不再重复，避免同一屏出现两遍
-            if (-not [bool]$one.FailureShown) {
-                $reason = Get-WinstInstallFailureReason -Result $one
-                $failureNotes += ('{0}: {1}' -f $id, $reason)
-            }
             continue
         }
-        if ($one.Skipped) {
-            $skipCount++
-            if ([string]$one.Message) { $skipNotes += ('{0}: {1}' -f $id, [string]$one.Message) }
-            continue
-        }
+        if ($one.Skipped) { $skipCount++; continue }
         $wasDownload = ((Get-WinstRowType -Row $targetRow -SourceName (Get-EntryString -Entry $one -Key 'Source')) -eq 'download')
         $okCount++
         if ($wasDownload) { $downloadOkCount++ }
@@ -233,7 +218,7 @@ function Invoke-WinstInstallCommand {
         if ($downloadOkCount -gt 0) { $summaryParts += ('其中已下载软件包 {0}' -f $downloadOkCount) }
     }
     $summaryParts += @(('跳过 {0}' -f $skipCount), ('失败 {0}' -f $failCount))
-    Write-WinstInstallSummary -Parts $summaryParts -Failed $failCount -FailureNotes $failureNotes -SkipNotes $skipNotes
+    Write-WinstInstallSummary -Parts $summaryParts -Failed $failCount
 
     if ($networkFailed) { return 2 }
     if ($executionFailed) { return 3 }

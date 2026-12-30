@@ -3,7 +3,7 @@
 function Invoke-WinstInstallTarget {
     <#
     .SYNOPSIS
-        按已确认的参数准备或执行一个目标。依赖采用同一来源和顺序，执行时重新核对台账与缓存。
+        仅为可能要粘贴直链的步骤做准备。执行时按已确认的依赖顺序重新核对台账与缓存。
     #>
     param([hashtable]$Context, [hashtable]$Target, [switch]$Prepare)
 
@@ -17,7 +17,9 @@ function Invoke-WinstInstallTarget {
             if ($Prepare) { Add-WinstTargetDownloads -Target $Target -Planned $self -Tool }
         }
 
-        foreach ($step in $Target.Dependencies) {
+        $steps = $Target.Dependencies
+        if ($Prepare) { $steps = $Target.PrepareDependencies }
+        foreach ($step in $steps) {
             if (-not $Prepare) {
                 # 同一依赖可能已经随前一个目标安装或更新。
                 if (-not $parameters.DownloadOnly) {
@@ -42,6 +44,8 @@ function Invoke-WinstInstallTarget {
             if ($Prepare) { Add-WinstTargetDownloads -Target $Target -Planned $dependency }
             else { Write-WinstInstallTargetResult -Install $dependency }
         }
+
+        if ($Prepare -and -not $Target.PrepareMain) { return @{ Ok = $true; Cancelled = $false } }
 
         $install = Invoke-WinstAppInstall -Context $Context @parameters -Prepare:$Prepare
         # 已知版本在收集直链前确认重装。包内取版只能在取包后决定，仍复用本批已校验的文件。

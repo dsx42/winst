@@ -21,9 +21,6 @@ function Invoke-WinstListItemInstall {
 
     $target = New-WinstInstallTarget -Context $Context -Row $Row
     Invoke-WinstInstallBatch -Context $Context -Targets @($target)
-    if ($target.Result.Error -and -not $target.Result.FailureShown) {
-        Write-Host ('  失败: {0}' -f $target.Result.Error) -ForegroundColor Red
-    }
 }
 
 function Invoke-WinstSoftwareListAction {

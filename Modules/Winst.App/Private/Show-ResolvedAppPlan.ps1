@@ -23,6 +23,7 @@ function Show-ResolvedAppPlan {
         [string]$InstalledDir,
         [switch]$IsUpgrade,
         [switch]$UseCacheVersion,
+        [switch]$DownloadOnly,
         [Parameter(Mandatory = $true)][hashtable]$Context, $CacheIndex, $StateRead
     )
 
@@ -46,7 +47,11 @@ function Show-ResolvedAppPlan {
     $lines = @(Get-WinstCompanionVersionLines -Context $Context -Id $id -Plan $Plan -Ledger $ledger -CacheIndex $CacheIndex)
     Write-WinstCompanionVersions -Item @{ CompanionVersionLines = $lines }
 
-    Write-WinstPlanDownloadStage -Plan $Plan -View $view
+    Write-WinstPlanDownloadStage -Plan $Plan -View $view -DownloadOnly:$DownloadOnly
+    if ($DownloadOnly) {
+        Write-WinstPlanNotes -Plan $Plan
+        return
+    }
 
     # 仅下载类型：只显示「下载（软件包）」与「删除已下载的软件包」，
     # 安装 / 复制 / 环境变量 / 安装后命令 / 版本检测这几段对它都不存在，直接跳过。

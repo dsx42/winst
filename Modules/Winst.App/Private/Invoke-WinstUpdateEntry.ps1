@@ -193,7 +193,7 @@ function Invoke-WinstUpdateEntry {
         return $entryResult
     }
 
-    Invoke-WinstUpdateExecuteEntry -Context $Context -Id $Id -Row $row -Ledger $ledger -Snap $snap `
+    Invoke-WinstUpdateExecuteEntry -Context $Context -Row $row -Ledger $ledger -Snap $snap `
         -EntryResult $entryResult -InstalledVersion $installedVersion -DisplayName $displayName `
         -DownloadOnly:$DownloadOnly -Force:$Force -Yes:$Yes `
         -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems

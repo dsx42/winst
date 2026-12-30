@@ -5,7 +5,7 @@ function Invoke-WinstUpdateExecuteEntry {
     .SYNOPSIS
         更新准备：保护规则（不自动降级 / external 只报告）→ 按检查选定的来源复用安装流程。
     #>
-    param([hashtable]$Context, [string]$Id, $Row, $Ledger, $Snap, $EntryResult, [string]$InstalledVersion,
+    param([hashtable]$Context, $Row, $Ledger, $Snap, $EntryResult, [string]$InstalledVersion,
         [string]$DisplayName, [switch]$DownloadOnly, [switch]$Force, [switch]$Yes,
         [switch]$FilesOnly, [switch]$ForceSystemItems)
 
@@ -17,18 +17,17 @@ function Invoke-WinstUpdateExecuteEntry {
     # —— 执行更新：保护规则 ——
     # 无法比较版本的两种按软件源里的定义安装：它们本来就没有「降级」这回事（没有可比对的版本），
     # 只需放行安装侧的「已装检查」（等同 --force，只作用于这一条）；「本机版本比软件源里新」的保护不变。
+    $notice = ''
     $forceThisItem = [bool]$Force
     if (-not $comparable -or -not $latest) {
         if ($Snap.VersionFromPackage) {
             # 「版本号取自主包文件信息」的条目交给安装流程「先取包、再决定」——不强制重装
-            Write-Host ''
-            Write-Host ('  {0}: 无法比较版本（版本号取自主包文件信息），更新时重新取包核对。' -f $DisplayName) -ForegroundColor DarkYellow
+            $notice = '无法比较版本（版本号取自主包文件信息），取包后核对。'
         } else {
             $forceThisItem = $true
             $reasonText = '本机版本未知'
             if (-not $latest) { $reasonText = '软件源里没有可用的版本信息' }
-            Write-Host ''
-            Write-Host ('  {0}: 无法比较版本（{1}），按软件源里的定义更新。' -f $DisplayName, $reasonText) -ForegroundColor DarkYellow
+            $notice = '无法比较版本（{0}），使用软件源里的定义。' -f $reasonText
         }
     }
     if ($comparable -and $latest -and $cmp -eq 0 -and -not $Force) {
@@ -43,8 +42,7 @@ function Invoke-WinstUpdateExecuteEntry {
             return
         }
         if ($companionInfo.CompanionsOnly) {
-            Write-Host ''
-            Write-Host ('  {0}: 附加文件待更新（{1} 个）: {2}' -f $DisplayName, $companionInfo.ChangedCount, ($companionInfo.Names -join '、')) -ForegroundColor DarkYellow
+            $notice = '附加文件待更新（{0} 个）: {1}' -f $companionInfo.ChangedCount, ($companionInfo.Names -join '、')
         }
         if (-not ($companionInfo.CompanionsOnly -or $companionInfo.PrimaryCacheError)) {
             $EntryResult.Action = 'latest'
@@ -77,14 +75,8 @@ function Invoke-WinstUpdateExecuteEntry {
         return
     }
 
-    # 确认来源与更新范围，待整批准备完成后执行
-    Write-Host ''
-    Write-Host ('  —— {0}（{1}）——' -f $DisplayName, $Id) -ForegroundColor Cyan
-    if ($FilesOnly) {
-        Write-Host '    仅更新文件：环境变量 / PATH 保持原样；快捷方式只修正不新建' -ForegroundColor DarkYellow
-    } elseif ((-not $ForceSystemItems) -and [bool](Get-ConfigValue -Config $Context.Config -Key 'updateFilesOnly' -Default $true)) {
-        Write-Host '    只更新文件：环境变量 / PATH 保持原样；快捷方式只修正不新建' -ForegroundColor DarkGray
-    }
+    if ($notice -and -not $Yes) { Write-Host ('  {0}: {1}' -f $DisplayName, $notice) -ForegroundColor DarkYellow }
     $EntryResult.Target = New-WinstInstallTarget -Context $Context -Row $Row -Force:$forceThisItem -DownloadOnly:$DownloadOnly `
         -Yes:$Yes -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems
+    if ($Yes -and $notice) { $EntryResult.Target['Notice'] = $notice }
 }

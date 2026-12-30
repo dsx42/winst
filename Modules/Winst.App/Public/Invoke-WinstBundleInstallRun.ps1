@@ -61,12 +61,9 @@ function Invoke-WinstBundleInstallRun {
             continue
         }
 
-        Write-Host ''
-        Write-Host ('  —— {0}（{1}）——' -f $name, $id) -ForegroundColor Cyan
-
         if ([string]$item['PinnedVersion'] -and ([bool]$item['PinMismatch'] -or [bool]$item['PinUnknown'])) {
             $note = Get-WinstListItemPinNote -Item $item
-            Write-Host ('  提示: {0}' -f [string]$note.Text) -ForegroundColor DarkYellow
+            Write-Host ('  {0}（{1}）: {2}' -f $name, $id, [string]$note.Text) -ForegroundColor DarkYellow
             if ($Presentation -eq 'Menu') {
                 $pinSource = [string]$item['PinSource']
                 if ($PinAutoContinue) {
@@ -98,10 +95,6 @@ function Invoke-WinstBundleInstallRun {
         if (-not $one.Ok) {
             $stats['FailCount']++
             if ($one.Network) { $stats['Network'] = $true }
-            if ($one.FailureShown) { continue }
-            if ($one.Error) { Write-Host ('  失败: {0}' -f [string]$one.Error) -ForegroundColor Red }
-            elseif ([string]$one.Message) { Write-Host ('  失败: {0}' -f [string]$one.Message) -ForegroundColor Red }
-            else { Write-Host '  失败: 安装流程没有给出原因（可用 --verbose 重试以取得更多信息）。' -ForegroundColor Red }
             continue
         }
         if ($one.Skipped) { $stats['SkipCount']++; continue }

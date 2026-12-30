@@ -35,7 +35,7 @@ function Add-WinstDownloadPlan {
                 if (-not $expected.Ok) { return $expected }
                 $hash = $expected.Hash
             } else {
-                # 仅供本批统计。会话失效时，正式取址后再按新声明读取摘要。
+                # 会话失效时，正式取址后再按新声明读取摘要。
                 $hash = ''
             }
         }

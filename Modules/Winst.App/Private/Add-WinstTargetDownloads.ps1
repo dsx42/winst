@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 
 function Add-WinstTargetDownloads {
-    # 同一文件只统计一次。工具与必需包分开登记，工具失败能否继续由实际引导流程判断。
+    # 同一文件只登记一次。工具与必需包分开登记，工具失败能否继续由实际引导流程判断。
     param($Target, $Planned, [switch]$Tool)
 
     if (-not $Planned -or -not $Planned['Files']) { return }

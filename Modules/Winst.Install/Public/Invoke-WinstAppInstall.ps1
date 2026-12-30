@@ -29,7 +29,6 @@ function Invoke-WinstAppInstall {
         [switch]$DownloadOnly,
         [switch]$RequireCurrent,
         [switch]$KillRunning,
-        [switch]$Quiet,
         [switch]$FilesOnly,
         [switch]$ForceSystemItems,
         [switch]$CompanionOnly,
@@ -61,8 +60,7 @@ function Invoke-WinstAppInstall {
             try { $packageLock = Enter-WinstPackageLock -PkgDir $Context.PkgDir -Id (Get-EntryString -Entry $Plan -Key 'id') }
             catch { $result.Error = $_.Exception.Message; return $result }
         }
-        if ($Prepare) { $Quiet = $true }
-        $info = Initialize-WinstInstallContext -Context $Context -Plan $Plan -SourceName $SourceName -DownloadOnly:$DownloadOnly -RequireCurrent:$RequireCurrent -Quiet:$Quiet
+        $info = Initialize-WinstInstallContext -Context $Context -Plan $Plan -SourceName $SourceName -DownloadOnly:$DownloadOnly -RequireCurrent:$RequireCurrent -Quiet:$Prepare
         if ($info.Error) { $result.Error = [string]$info.Error; return $result }
         $Plan = $info.Plan
         $id = [string]$info.Id
@@ -84,7 +82,7 @@ function Invoke-WinstAppInstall {
 
         $null = Set-WinstState -Name WinstInstallingAppIds -Value ($previousInstallingIds + @($id))
         $decision = Resolve-WinstInstallDecision -Context $Context -Plan $Plan -Type $type -Install $install -InstallDir $installDir `
-            -Id $id -DisplayName $displayName -Version $version -Result $result -Quiet:$Quiet -Force:$Force -DryRun:$dryRun -Offline:$offline -Prepare:$Prepare `
+            -Id $id -DisplayName $displayName -Version $version -Result $result -Quiet:$Prepare -Force:$Force -DryRun:$dryRun -Offline:$offline -Prepare:$Prepare `
             -PlanFreshState $planFreshState -CompanionDownloadCount $companionDownloadCount `
             -CompanionsOnly:$companionsOnly -PrimaryFilePlan $plans[0] -IsDownloadType:$isDownloadType -Ledger $ledger -SourceName $SourceName
         if ($decision.Return) { return $decision.Result }
@@ -136,7 +134,7 @@ function Invoke-WinstAppInstall {
             $result.Preview = $true
             # 仅下载类型的软件只说「下载」，不说「安装」
             $previewAction = '安装'
-            if ($type -eq 'download') { $previewAction = '下载' }
+            if ($isDownloadType) { $previewAction = '下载' }
             if ($needDownload) {
                 if ($primaryPath -and (Test-Path -LiteralPath $primaryPath -PathType Leaf)) {
                     $result.Message = ('（预览）将{0} {1}' -f $previewAction, $displayName)
@@ -159,7 +157,7 @@ function Invoke-WinstAppInstall {
 
         # —— 逐文件下载（含离线特例 / 引擎引导 / 失效地址重试 / 完整性校验）——
         $download = Invoke-WinstPackageDownloadLoop -Context $Context -Plans $plans -PkgDir $pkgDir -Id $id `
-            -DisplayName $displayName -SourceName $SourceName -Plan $Plan -Offline:$offline -Quiet:$Quiet -PrevEntry $prevEntry
+            -DisplayName $displayName -SourceName $SourceName -Plan $Plan -Offline:$offline -PrevEntry $prevEntry
         if (-not $download.Ok) {
             $result.Error = [string]$download.Error
             $result.Network = [bool]$download.Network
@@ -194,7 +192,7 @@ function Invoke-WinstAppInstall {
         if ($deferVersionDecision) {
             $deferred = Resolve-WinstDeferredDecision -Context $Context -Plan $Plan -Type $type -Install $install -InstallDir $installDir `
                 -Id $id -DisplayName $displayName -Version $version -Detected $detected -Result $result -Ledger $ledger `
-                -CompanionDownloadCount $companionDownloadCount -Quiet:$Quiet -SourceName $SourceName
+                -CompanionDownloadCount $companionDownloadCount -SourceName $SourceName
             if ($deferred.Return) { return $deferred.Result }
             $companionOnlyUpdate = [bool]$deferred.CompanionOnly
         }
@@ -210,7 +208,11 @@ function Invoke-WinstAppInstall {
             if ($type -eq 'download') { $packageNoun = '软件包' }
             $versionNote = if ($version) { '（版本 {0}）' -f $version } else { '（缓存版本未知）' }
             # 报实际落地的那个文件（$primaryPath 已在上方校验存在），版本说明跟在路径之后
-            $result.Message = ('{0} 的{1}已下载到 {2}{3}' -f $displayName, $packageNoun, $primaryPath, $versionNote)
+            if ($result.Downloaded) {
+                $result.Message = ('{0} 的{1}已下载到 {2}{3}' -f $displayName, $packageNoun, $primaryPath, $versionNote)
+            } else {
+                $result.Message = ('{0} 复用已缓存的{1} {2}{3}' -f $displayName, $packageNoun, $primaryPath, $versionNote)
+            }
             return $result
         }
 
@@ -228,7 +230,7 @@ function Invoke-WinstAppInstall {
             }
             $nonInteractive = ($options -and $options.Yes) -or (Test-WinstInputRedirected)
             $runningCheck = Confirm-WinstAppNotRunning -Plan $Plan -InstallDir $installDir -ExtraDirs $checkDirs `
-                -Kill:$KillRunning -NonInteractive:$nonInteractive -Quiet:$Quiet
+                -Kill:$KillRunning -NonInteractive:$nonInteractive
             if (-not $runningCheck.Ok) {
                 if ($runningCheck.Cancelled) {
                     $result.Cancelled = $true
@@ -250,7 +252,7 @@ function Invoke-WinstAppInstall {
             'companionOnly' { }
             'portable' {
                 $payload = Install-WinstPortablePayload -Context $Context -Plan $Plan -Install $install -InstallDir $installDir `
-                    -PrimaryPath $primaryPath -Overwrite:$Overwrite -Keep $Keep -Quiet:$Quiet -Installed:($ledger -or $detected) -Offline:$offline
+                    -PrimaryPath $primaryPath -Overwrite:$Overwrite -Keep $Keep -Installed:($ledger -or $detected) -Offline:$offline
                 if (-not $payload.Ok) { $result.Error = [string]$payload.Error; return $result }
                 $restoreItems = $payload['RestoreItems']
                 $postInstallCopyApplied = Get-EntryBool -Entry $payload -Key 'PostInstallCopyApplied'
@@ -261,7 +263,7 @@ function Invoke-WinstAppInstall {
             }
             'installer' {
                 $payload = Install-WinstInstallerPayload -Context $Context -Plan $Plan -Install $install -InstallDir $installDir `
-                    -PrimaryPath $primaryPath -Ledger $ledger -Id $id -Quiet:$Quiet
+                    -PrimaryPath $primaryPath -Ledger $ledger -Id $id
                 if (-not $payload.Ok) { $result.Error = [string]$payload.Error; return $result }
                 $installDir = [string]$payload.InstallDir
             }
@@ -274,7 +276,7 @@ function Invoke-WinstAppInstall {
         # —— 配套文件按 dest 落位（覆盖写入）+ 完整安装时删除上次落位、这次不需要的旧文件 ——
         # 仅配套文件更新只覆盖这次变化的附件，不删除安装目录里的任何其它文件
         $landing = Add-WinstCompanionFiles -Context $Context -Files $files -PkgDir $pkgDir -InstallDir $installDir `
-            -Ledger $ledger -Method $method -CompanionOnly:$companionOnlyUpdate -Quiet:$Quiet -ChangedNames $landingNames
+            -Ledger $ledger -Method $method -CompanionOnly:$companionOnlyUpdate -ChangedNames $landingNames
         if ($landing.Error) { $result.Error = [string]$landing.Error; return $result }
         $appliedFiles = @($landing.Files)
         $appliedFileVersions = Get-WinstAppliedFileVersions -Context $Context -Id $id -Plans $plans -Ledger $ledger -Landing $landing -CompanionOnly:$companionOnlyUpdate
@@ -295,9 +297,9 @@ function Invoke-WinstAppInstall {
 
         # —— ③ 复制 / 改名 ④ 环境变量 / PATH / 快捷方式 ⑤ 安装后命令 ——
         $system = Invoke-WinstApplySystemItems -Context $Context -Plan $Plan -InstallDir $installDir `
-            -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems -Ledger $ledger -Quiet:$Quiet -SkipCopy:$postInstallCopyApplied -RestoreItems $restoreItems
+            -FilesOnly:$FilesOnly -ForceSystemItems:$ForceSystemItems -Ledger $ledger -SkipCopy:$postInstallCopyApplied -RestoreItems $restoreItems
         $final = Get-WinstInstallFinalVersion -Context $Context -Plan $Plan -InstallDir $installDir `
-            -Version $version -Ledger $ledger -Quiet:$Quiet
+            -Version $version -Ledger $ledger
         $finalVersion = [string]$final.Version
         # 系统项失败时也要登记已经落地的部分，以便卸载时回收。
         try {
@@ -322,7 +324,7 @@ function Invoke-WinstAppInstall {
             -Version $finalVersion -SystemItemsSkipped ([bool]$system.Skipped) -FilesOnly:$FilesOnly
         # 安装器升级后旧版本可能仍在系统里：装完就提示，别等用户下次打开「已装软件」才发现
         $oldVersionText = Format-WinstOldVersionText -OldVersions @($final.OldVersions)
-        if ($oldVersionText -and -not $Quiet) {
+        if ($oldVersionText) {
             Write-Host ('    提示: 本机还并存旧版本 {0}，可在「已装软件」的详情里清理。' -f $oldVersionText) -ForegroundColor DarkYellow
         }
         return $result

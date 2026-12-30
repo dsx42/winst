@@ -3,7 +3,7 @@
 function Receive-WinstPackageFile {
     <#
     .SYNOPSIS
-        下载文件并按失败原因刷新链接、等待重试，成功后交给缓存发布流程。
+        下载并校验文件，网络错误按原策略重试，摘要不符时另建任务从头下载一次。
     #>
     param([hashtable]$Context, $Plan, $FilePlan, [string]$PkgDir, [string]$Id, [string]$SourceName,
         [int]$FileSeq, [hashtable]$Retry, [switch]$Bootstrap, [switch]$Quiet, [switch]$StageOnly, [switch]$RefreshOnly)
@@ -28,12 +28,17 @@ function Receive-WinstPackageFile {
             if (-not $expected.Ok) { return $expected }
         }
         $expectedSize = $null
-        if ($paste) {
-            $batch = Get-WinstState -Name WinstDownloadBatch
-            if ($batch -and $batch.Started) {
-                $key = Get-WinstBatchFileKey -Context $Context -Plan $Plan -FilePlan $FilePlan -SourceName $SourceName -Hash $expected.Hash
-                $session = $batch.Sessions[$key]
+        $batch = Get-WinstState -Name WinstDownloadBatch
+        if ($batch -and $batch.Started) {
+            # 同批多个目标可引用同一依赖。校验已重试失败时，不为后续目标再建一轮任务。
+            $hash = if ($expected) { $expected.Hash } else { (Get-EntryString $FilePlan.Decl 'hash').Trim() }
+            $key = Get-WinstBatchFileKey -Context $Context -Plan $Plan -FilePlan $FilePlan -SourceName $SourceName -Hash $hash
+            if ($batch.ChecksumFailures.Contains($key)) {
+                return @{ Ok = $false; Network = $false; Error = ('{0} 在本批重新下载后校验仍未通过，已跳过重复下载。' -f $name) }
             }
+            if ($paste) { $session = $batch.Sessions[$key] }
+        }
+        if ($paste) {
             if ($session -and $session.Failure) { return $session.Failure }
             if (-not $session -or -not $session.Url -or (-not $StageOnly -and -not $session.Deferred)) {
                 if ($batch) { $batch.RetryIds[$Id] = $true }
@@ -46,6 +51,14 @@ function Receive-WinstPackageFile {
             $expectedSize = $session.Size
             $FilePlan['Size'] = $expectedSize
             $Quiet = $false
+        }
+        # 确认需要传输后再说明原因。刷新来源会重建计划，相同的提示只显示一次。
+        if (-not $Quiet -and -not $StageOnly -and $FilePlan['Reason']) {
+            $notice = '{0}: {1}' -f $name, $FilePlan['Reason']
+            if ($Retry['ShownReason'] -cne $notice) {
+                Write-Host ('    ' + $notice) -ForegroundColor DarkYellow
+                $Retry['ShownReason'] = $notice
+            }
         }
         if (-not $RefreshOnly) {
             Assert-WinstSafeWritePath -Path $downloadDir -Directory
@@ -142,11 +155,40 @@ function Receive-WinstPackageFile {
             $timer.Stop()
             $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
             $attempt = '下载'
-            if ($Retry['Attempts'] -gt 0) { $attempt = '第 {0} 次重试' -f $Retry['Attempts'] }
+            if ($Retry['ChecksumRetried']) { $attempt = '重新下载' }
+            elseif ($Retry['Attempts'] -gt 0) { $attempt = '第 {0} 次重试' -f $Retry['Attempts'] }
             $summary = '[{0}] {1}（{2}）{3}耗时 {4:F1} 秒' -f $stamp, $name, $sizeText, $attempt, $timer.Elapsed.TotalSeconds
             if ($dl.Ok) {
-                if (-not $Quiet) { Write-Host ('    {0}，传输完成。' -f $summary) -ForegroundColor Gray }
-                break
+                if (-not $Quiet) {
+                    $next = if ($expected.Hash) { '正在校验 {0}……' -f $expected.Algorithm } else { '传输完成。' }
+                    Write-Host ('    {0}，{1}' -f $summary, $next) -ForegroundColor Gray
+                }
+                $published = Publish-WinstPackageFile -Context $Context -FilePlan $FilePlan -Plan $Plan -SourceName $SourceName -Download $dl -Expected $expected `
+                    -DestDir $downloadDir -StageOnly:$StageOnly -ExpectedSize $expectedSize
+                if ($published.Ok -and $expected.Hash -and -not $Quiet) {
+                    Write-Host ('    {0} 的 {1} 校验通过。' -f $name, $expected.Algorithm) -ForegroundColor Green
+                }
+                $mismatch = $published['Mismatch']
+                if (-not $mismatch) { return $published }
+
+                $details = "      期望：{0}`n      实际：{1}" -f $mismatch.ExpectedHash.ToLowerInvariant(), $mismatch.ActualHash.ToLowerInvariant()
+                if ($Retry['ChecksumRetried']) {
+                    if ($batch -and $batch.Started) { $batch.ChecksumFailures[$key] = $true }
+                    $published.Error = ("{0} 重新下载后 {1} 校验仍未通过。`n{2}`n" +
+                        "    下载内容可能异常，或软件源的校验值已失效。请稍后重试或切换网络。`n    失败文件保留在 {3}") -f $name, $mismatch.Algorithm, $details, $published.Path
+                    return $published
+                }
+
+                # 复用当前地址、请求头和预期摘要，不消耗网络重试次数，也不切换代理。
+                $Retry['ChecksumRetried'] = $true
+                $Retry['Restart'] = $true
+                $refresh = $false
+                if (-not $Quiet) {
+                    Write-Host ("    {0} 的 {1} 校验失败。`n{2}" -f $name, $mismatch.Algorithm, $details) -ForegroundColor Yellow
+                    Write-Host '    2 秒后新建任务，从头下载（校验重试 1/1）……' -ForegroundColor Yellow
+                }
+                Start-Sleep -Seconds 2
+                continue
             }
 
             $kind = $dl['FailureKind']
@@ -170,10 +212,6 @@ function Receive-WinstPackageFile {
             }
             if ($kind -eq 'RefreshSource') { $Retry['Restart'] = $true }
         }
-
-        $published = Publish-WinstPackageFile -Context $Context -FilePlan $FilePlan -Plan $Plan -SourceName $SourceName -Download $dl -Expected $expected `
-            -DestDir $downloadDir -StageOnly:$StageOnly -ExpectedSize $expectedSize
-        return $published
     } catch [Management.Automation.PipelineStoppedException] { throw }
     catch {
         return @{ Ok = $false; Error = ('下载 {0} 失败：{1}' -f $name, $_.Exception.Message); Network = $false }

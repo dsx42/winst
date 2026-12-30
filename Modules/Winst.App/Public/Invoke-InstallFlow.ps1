@@ -99,16 +99,9 @@ function Invoke-InstallFlow {
         $skipCount = 0
         $failCount = 0
         $cancelCount = 0
-        # 失败 / 跳过的原因：汇总里只报条数，逐条原因必须在这里收好，
-        # 否则「失败 1」之后没有任何线索
-        $failureNotes = @()
-        $skipNotes = @()
 
         $targets = @()
         foreach ($row in $selectedRows) {
-            Write-Host ''
-            Write-Host ('  —— {0}（{1}）——' -f [string]$row['Name'], [string]$row['Id']) -ForegroundColor Cyan
-
             $targets += New-WinstInstallTarget -Context $Context -Row $row
         }
         Invoke-WinstInstallBatch -Context $Context -Targets $targets
@@ -116,21 +109,8 @@ function Invoke-InstallFlow {
             $row = $target.Row
             $one = $target.Result
             if ($one.Cancelled) { $cancelCount++; continue }
-            if (-not $one.Ok) {
-                $failCount++
-                # 原因已由批次处理流程 就地打印时不再重复；没打印的一定要补上，
-                # 否则汇总里只剩「失败 1」而没有线索
-                if (-not [bool]$one.FailureShown) {
-                    $reason = Get-WinstInstallFailureReason -Result $one
-                    $failureNotes += ('{0}（{1}）: {2}' -f [string]$row['Name'], [string]$row['Id'], $reason)
-                }
-                continue
-            }
-            if ($one.Skipped) {
-                $skipCount++
-                if ([string]$one.Message) { $skipNotes += ('{0}（{1}）: {2}' -f [string]$row['Name'], [string]$row['Id'], [string]$one.Message) }
-                continue
-            }
+            if (-not $one.Ok) { $failCount++; continue }
+            if ($one.Skipped) { $skipCount++; continue }
             # 仅下载类型不写台账，汇总里单列「已下载软件包」，不混进「已安装」
             if ((Get-WinstRowType -Row $row -SourceName (Get-EntryString -Entry $one -Key 'Source')) -eq 'download') { $downloadOkCount++ } else { $okCount++ }
         }
@@ -144,6 +124,6 @@ function Invoke-InstallFlow {
             if ($downloadOkCount -gt 0) { $summaryParts += ('已下载软件包 {0}' -f $downloadOkCount) }
         }
         $summaryParts += @(('跳过 {0}' -f $skipCount), ('取消 {0}' -f $cancelCount), ('失败 {0}' -f $failCount))
-        Write-WinstInstallSummary -Parts $summaryParts -Failed $failCount -FailureNotes $failureNotes -SkipNotes $skipNotes
+        Write-WinstInstallSummary -Parts $summaryParts -Failed $failCount
     }
 }
