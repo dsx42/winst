@@ -13,7 +13,7 @@ function Update-ManifestSource {
         **失败不覆盖成功结果**：本次解析失败的条目若上次成功过，则保留上次结果（备注写明本次失败原因），
         清单中已移除的条目从软件清单中清退；每次刷新都改写 meta.json 的更新时间。
         取得清单见 Get-WinstManifestPayload；解析见 Invoke-WinstManifestResolve；
-        失败保留 / 按需合并见 Merge-WinstFailedAppResults / Merge-WinstOnDemandApps。
+        当前版本首次获取时间、失败沿用和按需合并见 Merge-WinstManifestApps。
     .OUTPUTS
         @{ Success; Version; Message; Network; Apps; Resolved; ResolveFailed; Retained; Total }
     #>
@@ -72,48 +72,32 @@ function Update-ManifestSource {
 
         # —— 解析：逐条目解析最新版本与实际内容（失败隔离） ——
         $resolve = Invoke-WinstManifestResolve -Context $Context -Name $name -Entries $entries -OnlySet $onlySet
-        $apps = @($resolve.Apps)
-        $succeeded = [int]$resolve.Succeeded
-        $failed = [int]$resolve.Failed
-
-        # —— 失败不覆盖成功结果 ——
-        $retain = Merge-WinstFailedAppResults -Apps $apps -Meta $meta -Failed $failed -Succeeded $succeeded
-        $apps = @($retain.Apps)
-        $succeeded = [int]$retain.Succeeded
-        $failed = [int]$retain.Failed
-        $retained = [int]$retain.Retained
-
-        # —— 按需解析：未解析条目沿用 sidecar 缓存（清单中已移除的仍自然清退） ——
-        $resolvedCount = 0
-        if ($onlySet) {
-            $merge = Merge-WinstOnDemandApps -Apps $apps -Entries $entries -Meta $meta
-            $apps = @($merge.Apps)
-            $resolvedCount = [int]$merge.Resolved
-        }
-
-        $result.Apps = $apps
-        $result.Resolved = $succeeded
-        $result.ResolveFailed = $failed
-        $result.Retained = $retained
-        $result.Total = $entries.Count
-
+        $mergeParams = @{ Apps = $resolve.Apps; Entries = $entries; OnlySet = $onlySet }
         $options = Get-WinstState -Name WinstOptions
         $preview = $options -and $options.DryRun
-        if (-not $preview) {
+        if ($preview) {
+            $merge = Merge-WinstManifestApps @mergeParams -Meta $meta
+        } else {
             $save = Save-WinstManifestRefresh -Context $Context -Name $name -CachePath $cachePath -Content $content `
-                -WriteCache:$writeCache -TargetUrl $targetUrl -Version $manifestVersion -Apps $apps -FetchedAt $fetchedAt -OnlySet $onlySet -Entries $entries
-            if ($save.Error) {
-                $result.Message = [string]$save.Error
-                return $result
-            }
-            $result.Apps = $save.Apps
+                -WriteCache:$writeCache -TargetUrl $targetUrl -Version $manifestVersion -FetchedAt $fetchedAt -MergeParams $mergeParams -Meta $meta
+            $merge = $save.Merge
+        }
+
+        $result.Apps = $merge.Apps
+        $result.Resolved = $resolve.Succeeded + $merge.Retained
+        $result.ResolveFailed = $resolve.Failed - $merge.Retained
+        $result.Retained = $merge.Retained
+        $result.Total = $entries.Count
+        if ($save -and $save.Error) {
+            $result.Message = [string]$save.Error
+            return $result
         }
 
         $result.Success = $true
         $result.Version = $manifestVersion
         $result.Message = Format-WinstManifestRefreshMessage -IsLocal:$isLocal -ReusedFromCache:$reusedFromCache `
-            -Version $manifestVersion -EntryCount $entries.Count -Succeeded $succeeded -Failed $failed `
-            -ResolvedCount $resolvedCount -OnDemand:([bool]$onlySet) -Retained $retained
+            -Version $manifestVersion -EntryCount $entries.Count -Succeeded $result.Resolved -Failed $result.ResolveFailed `
+            -ResolvedCount $merge.Resolved -OnDemand:([bool]$onlySet) -Retained $result.Retained
         if ($preview) { $result.Message = ('（预览）{0}（未保存）' -f $result.Message) }
         return $result
     } finally {

@@ -5,13 +5,13 @@ function Install-WinstInstallerPayload {
     .SYNOPSIS
         从缓存路径安装主包。声明 installerExe 时，先解到固定暂存并定位安装程序。
     .OUTPUTS
-        @{ Ok; Error; InstallDir }
+        @{ Ok; Error; InstallDir; NeedRestart; Appx }
     #>
     param([hashtable]$Context, $Plan, $Install, [string]$InstallDir, [string]$PrimaryPath, $Ledger, [string]$Id, [switch]$Quiet)
 
     $work = $PrimaryPath
     $unpackDir = ''
-    $result = @{ Ok = $false; Error = ''; InstallDir = $InstallDir }
+    $result = @{ Ok = $false; Error = ''; InstallDir = $InstallDir; NeedRestart = $false; Appx = $false }
     try {
         $installerExeRel = (Get-EntryString -Entry $Install -Key 'installerExe').Trim()
         if ($installerExeRel) {
@@ -47,8 +47,9 @@ function Install-WinstInstallerPayload {
         if (-not $argumentExpansion.Ok) { throw ('软件源里的安装参数无法安全展开：{0}' -f $argumentExpansion.Error) }
         $argsText = [string]$argumentExpansion.Value
         $ext = [IO.Path]::GetExtension($work)
+        $result.Appx = $ext -in @('.msix', '.msixbundle', '.appx', '.appxbundle')
         Invoke-WinstFileStep -Name '安装' -Quiet:$Quiet -Action {
-            if ($ext -in @('.msix', '.msixbundle', '.appx', '.appxbundle')) {
+            if ($result.Appx) {
                 if (-not (Get-Command Add-AppxPackage -ErrorAction SilentlyContinue)) {
                     throw '系统里没有可用的应用包管理命令（Add-AppxPackage），无法安装这个应用包'
                 }
@@ -84,7 +85,8 @@ function Install-WinstInstallerPayload {
             }
             if ($null -eq $exitCode) { throw '读不到安装程序退出码，无法确认安装成功，请检查安装结果后重试。' }
             if ([int]$exitCode -notin @(0, 1641, 3010)) { throw ('安装程序返回失败（退出码 {0}）' -f $exitCode) }
-            if ([int]$exitCode -ne 0 -and -not $Quiet) {
+            $result.NeedRestart = [int]$exitCode -ne 0
+            if ($result.NeedRestart -and -not $Quiet) {
                 Write-Host '    安装程序提示需要重启电脑才能完成，请稍后重启。' -ForegroundColor DarkYellow
             }
         }

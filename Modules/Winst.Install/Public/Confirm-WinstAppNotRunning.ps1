@@ -13,7 +13,7 @@ function Confirm-WinstAppNotRunning {
         -Action 传动作名词（安装 / 卸载）；只有「安装」允许安装版软件选择直接安装。
         非交互（`--yes` / 输入被重定向）时不擅自杀进程：`--kill` 才结束进程，否则报错并给出指引。
     .OUTPUTS
-        @{ Ok; Cancelled; Error; Killed }
+        @{ Ok; Cancelled; Error; Killed; KilledPaths }
     #>
     param(
         $Plan,
@@ -25,7 +25,7 @@ function Confirm-WinstAppNotRunning {
         [string]$Action = '安装'
     )
 
-    $result = @{ Ok = $true; Cancelled = $false; Error = ''; Killed = 0 }
+    $result = @{ Ok = $true; Cancelled = $false; Error = ''; Killed = 0; KilledPaths = @() }
 
     $displayName = Get-EntryString -Entry $Plan -Key 'name'
     if (-not $displayName) { $displayName = Get-EntryString -Entry $Plan -Key 'id' }
@@ -89,7 +89,11 @@ function Confirm-WinstAppNotRunning {
                 Write-Host ('    - {0}（进程号 {1}）  {2}' -f [string]$proc['Name'], [int]$proc['Id'], $pathText) -ForegroundColor Gray
             }
             Write-Host ''
-            Write-Host ('  k) 结束这些进程，然后继续{0}' -f $Action) -ForegroundColor White
+            if ($Action -eq '安装') {
+                Write-Host '  k) 强制结束这些进程，安装成功后尝试重新打开主程序' -ForegroundColor White
+            } else {
+                Write-Host ('  k) 结束这些进程，然后继续{0}' -f $Action) -ForegroundColor White
+            }
             Write-Host '  c) 我已经手动关闭了（重新检测）' -ForegroundColor White
             if ($allowDirectInstall) {
                 Write-Host '  i) 直接安装（由安装程序处理进程占用）' -ForegroundColor White
@@ -125,6 +129,9 @@ function Confirm-WinstAppNotRunning {
         if ($killable.Count -gt 0) {
             $stop = Stop-WinstRunningAppProcesses -Processes $killable
             $result.Killed += [int]$stop.Stopped
+            foreach ($path in $stop.StoppedPaths) {
+                if ($result.KilledPaths -notcontains $path) { $result.KilledPaths += $path }
+            }
             $failedNotes += @($stop.Failed)
             if (-not $Kill -and @($stop.Failed).Count -gt 0) {
                 Write-Host ('  部分进程结束失败：{0}' -f ((@($stop.Failed) | ForEach-Object { [string]$_['Message'] }) -join '；')) -ForegroundColor Yellow

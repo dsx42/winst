@@ -7,6 +7,34 @@ function Write-WinstResolveIssue {
         (Get-EntryString -Entry $App -Key 'id'), $Reason) -ForegroundColor $Color
 }
 
+function Write-WinstUnchangedVersions {
+    param($Apps)
+
+    $thresholdDays = 30
+    $now = [datetime]::UtcNow
+    $items = @(foreach ($app in $Apps) {
+        $version = Get-WinstObservedSourceVersion -Plan $app
+        if (-not $version) { continue }
+        $firstSeen = Get-WinstVersionFirstSeenAt -Plan $app -Version $version
+        if ($null -eq $firstSeen) { continue }
+        $days = ($now - $firstSeen).Days
+        if ($days -lt $thresholdDays) { continue }
+        [pscustomobject]@{
+            Id = Get-EntryString -Entry $app -Key 'id'
+            Version = $version
+            FirstSeen = $firstSeen
+            Days = $days
+        }
+    })
+    if ($items.Count -eq 0) { return }
+
+    Write-Host ('  以下 {0} 个软件的版本至少 {1} 天未变化，建议核对上游版本和获取规则。' -f $items.Count, $thresholdDays) -ForegroundColor DarkYellow
+    Write-Host '    未变化天数  首次获取日期  软件 id（当前版本）' -ForegroundColor Gray
+    foreach ($item in ($items | Sort-Object -Property FirstSeen, Id)) {
+        Write-Host ('    {0,7} 天  {1:yyyy-MM-dd}    {2}（{3}）' -f $item.Days, $item.FirstSeen.ToLocalTime(), $item.Id, $item.Version) -ForegroundColor Gray
+    }
+}
+
 function Show-ManifestResolution {
     <#
     .SYNOPSIS
@@ -73,6 +101,8 @@ function Show-ManifestResolution {
             if ($reason) { Write-WinstResolveIssue -App $app -Reason $reason -Color Yellow }
         }
     }
+
+    Write-WinstUnchangedVersions -Apps $Apps
 
     $metaPath = Get-ManifestMetaPath -PkgDir $Context.PkgDir -Name $Name
     if ($Preview) {

@@ -17,6 +17,7 @@ function Write-WinstInstallTargetResult {
         if ($Install.Message) { Write-Host ('  {0}' -f $Install.Message) -ForegroundColor Cyan }
     } elseif ($Install.Ok -and -not $Install.Skipped) {
         if ($Install.Message) { Write-Host ('  {0}' -f $Install.Message) -ForegroundColor Green }
+        if ($Install['ReopenNote']) { Write-Host ('    {0}' -f $Install['ReopenNote']) -ForegroundColor DarkGray }
     } elseif ($Install.Skipped) {
         if (-not $SkipReasonShown) {
             Write-Host ('  已跳过: {0}' -f $Install.Message) -ForegroundColor DarkYellow

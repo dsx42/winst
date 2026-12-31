@@ -18,7 +18,7 @@ function Show-WinstHelp {
             }
             'info'      {
                 Write-Host '  用法: winst info <id> [--force]' -ForegroundColor Yellow
-                Write-Host '    查看某个软件的详情（各来源版本、安装状态与位置、下载状态与位置、类型与说明）。' -ForegroundColor Gray
+                Write-Host '    查看某个软件的详情（各来源版本及首次获取时间、安装状态与位置、下载状态与位置、类型与说明）。' -ForegroundColor Gray
                 Write-Host '    --force: 忽略版本信息有效期，重新解析这个软件（调试本地清单时用）。' -ForegroundColor Gray
             }
             'download'  {
@@ -64,6 +64,9 @@ function Show-WinstHelp {
                 Write-Host '  用 winst help 查看全部命令。' -ForegroundColor Gray
                 return 1
             }
+        }
+        if ($name -in @('install','update')) {
+            Write-Host '  实际强制结束进程后，安装或更新成功时会尝试重新打开主程序。无法确认唯一入口时跳过。' -ForegroundColor DarkGray
         }
         if ($name -in @('install','download','update','bundle')) {
             Write-Host '  下载前集中粘贴直链。--yes 跳过常规确认，自动化请用 --yes --no-prompt。' -ForegroundColor DarkGray

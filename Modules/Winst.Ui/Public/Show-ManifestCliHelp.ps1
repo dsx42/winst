@@ -11,6 +11,7 @@ function Show-ManifestCliHelp {
     Write-Host '    manifest list                    列出全部软件源（含本地清单）' -ForegroundColor Gray
     Write-Host '    manifest update [<名称>...|--all] 刷新软件源（本地清单也走同样流程）' -ForegroundColor Gray
     Write-Host '    manifest remove <名称>            删除软件源' -ForegroundColor Gray
+    Write-Host '  刷新汇总会列出本次成功获取且长期未变化的版本，供维护者核查。' -ForegroundColor DarkGray
     Write-Host '  示例: winst manifest add owner/repo' -ForegroundColor DarkGray
     Write-Host '        winst manifest add https://github.com/owner/repo' -ForegroundColor DarkGray
     Write-Host '        winst manifest add https://raw.githubusercontent.com/owner/repo/main/manifest.json' -ForegroundColor DarkGray

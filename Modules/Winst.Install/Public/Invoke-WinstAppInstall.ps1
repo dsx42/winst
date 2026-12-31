@@ -18,6 +18,7 @@ function Invoke-WinstAppInstall {
     .OUTPUTS
         @{ Ok; Skipped; Preview; Cancelled; Message; Version; Error; Network; Downloaded }
         准备下载时另含 MainKey、Files 和 Tools，供调用方登记目标及引擎所需的文件。
+        强杀后完成安装时另含 ReopenNote，说明主程序的打开请求或跳过原因。
     #>
     param(
         [Parameter(Mandatory = $true)][hashtable]$Context,
@@ -245,6 +246,7 @@ function Invoke-WinstAppInstall {
         # —— ② 解压 / 安装 ——
         # 旧解析锁里单文件条目的 method 还是 exe（已更名为 file），先归一再分派
         $method = ConvertTo-WinstEntryType -Type (Get-EntryString -Entry $install -Key 'method')
+        $previousEntries = @()
         $payloadMethod = $method
         $postInstallCopyApplied = $false
         if ($companionOnlyUpdate) { $payloadMethod = 'companionOnly' }
@@ -262,6 +264,16 @@ function Invoke-WinstAppInstall {
                 if (-not $payload.Ok) { $result.Error = [string]$payload.Error; return $result }
             }
             'installer' {
+                # 只有实际强杀后才需要旧产品记录，用于识别更新后迁移到新版目录的程序。
+                if ($runningCheck.Killed -gt 0 -and (Get-WinstRegistryNameRuleForPlan -Plan $Plan)) {
+                    try {
+                        $status = @{}
+                        $previousEntries = @(Get-WinstRegistryEntriesForPlan -Plan $Plan -Status $status)
+                        if (-not $status.Ok) { throw $status.Error }
+                    } catch {
+                        $result.ReopenNote = ('未能读取安装前的产品记录，已跳过自动打开：{0}' -f $_.Exception.Message)
+                    }
+                }
                 $payload = Install-WinstInstallerPayload -Context $Context -Plan $Plan -Install $install -InstallDir $installDir `
                     -PrimaryPath $primaryPath -Ledger $ledger -Id $id
                 if (-not $payload.Ok) { $result.Error = [string]$payload.Error; return $result }
@@ -320,6 +332,18 @@ function Invoke-WinstAppInstall {
 
         $result.Ok = $true
         $result.Version = $finalVersion
+        if ($runningCheck.Killed -gt 0 -and -not $result['ReopenNote']) {
+            if ($method -eq 'installer' -and ($payload.NeedRestart -or $payload.Appx)) {
+                $result.ReopenNote = if ($payload.NeedRestart) { '需要重启电脑，已跳过自动打开。' } else { '应用包已跳过自动打开。' }
+            } else {
+                try {
+                    $result.ReopenNote = Open-WinstAppAfterInstall -Plan $Plan -InstallDir $installDir `
+                        -KilledPaths $runningCheck.KilledPaths -PreviousEntries $previousEntries
+                } catch {
+                    $result.ReopenNote = ('未能自动打开主程序：{0}' -f $_.Exception.Message)
+                }
+            }
+        }
         $result.Message = Format-WinstInstallResultMessage -Plan $Plan -Method $method -InstallDir $installDir `
             -Version $finalVersion -SystemItemsSkipped ([bool]$system.Skipped) -FilesOnly:$FilesOnly
         # 安装器升级后旧版本可能仍在系统里：装完就提示，别等用户下次打开「已装软件」才发现

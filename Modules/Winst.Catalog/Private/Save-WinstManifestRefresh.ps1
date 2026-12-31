@@ -5,24 +5,25 @@ function Save-WinstManifestRefresh {
     .SYNOPSIS
         落盘：需要时写清单缓存，并改写 sidecar 的更新时间与解析锁。
     .OUTPUTS
-        @{ Error; Apps }
+        @{ Error; Merge }
     #>
     param([hashtable]$Context, [string]$Name, [string]$CachePath, [string]$Content, [switch]$WriteCache,
-        [string]$TargetUrl, [string]$Version, $Apps, [string]$FetchedAt, $OnlySet, $Entries)
+        [string]$TargetUrl, [string]$Version, [string]$FetchedAt, [hashtable]$MergeParams, $Meta)
 
     # 每次刷新都改写更新时间（即使清单内容未变、复用缓存）：多机共用安装包位置时据此确认刷新时刻
     $record = @{
         Url = $TargetUrl; Version = $Version; FetchedAt = $FetchedAt
-        ResolvedAt = [DateTime]::UtcNow.ToString('o'); Apps = @($Apps); HasApps = $true
+        ResolvedAt = [DateTime]::UtcNow.ToString('o'); Apps = $null; HasApps = $true
     }
+    $metaPath = Get-ManifestMetaPath -PkgDir $Context.PkgDir -Name $Name
+    $sessionMeta = Get-WinstState -Name WinstManifestSessionMeta
+    $result = @{ Error = ''; Merge = $null }
     try {
         Write-ManifestMeta -PkgDir $Context.PkgDir -Name $Name -Update {
             param($current)
-            if ($OnlySet -and $current -and $current.HasApps) {
-                # 未参与本次解析的条目从锁内快照读取，保留其它进程刚完成的下载登记。
-                $resolvedApps = @($Apps | Where-Object { $OnlySet.Contains((Get-EntryString -Entry $_ -Key 'id')) })
-                $record['Apps'] = (Merge-WinstOnDemandApps -Apps $resolvedApps -Entries $Entries -Meta $current).Apps
-            }
+            # 以锁内重读的记录为准，保留其它进程刚取得的版本时间和下载登记。
+            $result.Merge = Merge-WinstManifestApps @MergeParams -Meta $current -Session $sessionMeta[$metaPath]
+            $record.Apps = $result.Merge.Apps
             if ($WriteCache) { Write-FileAtomic -Path $CachePath -Content $Content }
             return $record
         }
@@ -49,11 +50,15 @@ function Save-WinstManifestRefresh {
             $_.Exception -is [System.IO.DriveNotFoundException]) {
             $persistUnavailable = $true
         }
-        $metaPath = Get-ManifestMetaPath -PkgDir $Context.PkgDir -Name $Name
-        (Get-WinstState -Name WinstManifestSessionMeta)[$metaPath] = $record
+        # 在取得写锁之前失败时，使用本会话读到的记录生成同样的合并结果。
+        if (-not $result.Merge) {
+            $result.Merge = Merge-WinstManifestApps @MergeParams -Meta $Meta
+            $record.Apps = $result.Merge.Apps
+        }
+        $sessionMeta[$metaPath] = $record
         if ($persistUnavailable) { (Get-WinstState -Name WinstManifestPersistUnavailable)[$metaPath] = $true }
         Reset-WinstCatalogCache
-        return @{ Error = ('写入缓存失败: {0}；本次解析结果仅在当前会话可用' -f $message) }
+        $result.Error = ('写入缓存失败: {0}；本次解析结果仅在当前会话可用' -f $message)
     }
-    return @{ Error = ''; Apps = $record.Apps }
+    return $result
 }

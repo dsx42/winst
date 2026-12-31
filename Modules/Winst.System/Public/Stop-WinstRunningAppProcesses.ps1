@@ -9,11 +9,11 @@ function Stop-WinstRunningAppProcesses {
         直接 Stop-Process 会杀掉无关进程。复核时进程已经不在了算正常退出（Exited），不算失败：
         用户在提示期间手动关闭进程是常见操作，不能因此让安装 / 更新中止。
     .OUTPUTS
-        @{ Stopped; Exited; Failed = @( @{ Id; Message } ) }
+        @{ Stopped; StoppedPaths; Exited; Failed = @( @{ Id; Message } ) }
     #>
     param($Processes)
 
-    $stopped = 0
+    $stoppedPaths = @()
     $exited = 0
     $failed = @()
     foreach ($proc in @($Processes)) {
@@ -40,7 +40,7 @@ function Stop-WinstRunningAppProcesses {
             if (-not $live.Path) { throw '读不到进程完整路径，请手动关闭程序' }
             if ([string]$live.Path -ine $expectedPath) { $exited++; continue }
             Stop-Process -InputObject $live -Force -ErrorAction Stop
-            $stopped++
+            $stoppedPaths += $expectedPath
         } catch {
             # 结束过程中进程自己退出也是正常结果：只有仍然存在才算失败
             if ($null -eq (Get-Process -Id $procId -ErrorAction SilentlyContinue)) { $exited++; continue }
@@ -50,5 +50,5 @@ function Stop-WinstRunningAppProcesses {
             }
         }
     }
-    return @{ Stopped = $stopped; Exited = $exited; Failed = @($failed) }
+    return @{ Stopped = $stoppedPaths.Count; StoppedPaths = $stoppedPaths; Exited = $exited; Failed = @($failed) }
 }

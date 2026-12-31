@@ -11,8 +11,16 @@ function Show-WinstSoftwareDetail {
     )
 
     Write-WinstDetailHeader -Item $Item
-    if ([string]$Item['SourceText']) {
-        Write-Host ('    软件源   : {0}' -f [string]$Item['SourceText']) -ForegroundColor Gray
+    foreach ($source in $Item['Row']['Sources']) {
+        $text = Get-WinstRowSourceText -Row @{ Sources = @($source) }
+        $plan = $source['Plan']
+        $version = Get-WinstObservedSourceVersion -Plan $plan -IncludeRetained
+        if ($version) {
+            $firstSeen = Get-WinstVersionFirstSeenAt -Plan $plan -Version $version
+            if ($null -ne $firstSeen) { $text += ('    首次获取于 {0:yyyy-MM-dd HH:mm:ss}' -f $firstSeen.ToLocalTime()) }
+            if (Get-EntryString -Entry $plan -Key 'lastResolveError') { $text += '（本次解析失败，沿用上次结果）' }
+        }
+        Write-Host ('    软件源   : {0}' -f $text) -ForegroundColor Gray
     }
     if ([string]$Item['TypeText']) {
         Write-Host ('    类型     : {0}' -f [string]$Item['TypeText']) -ForegroundColor Gray

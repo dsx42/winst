@@ -252,6 +252,7 @@ vscode==1.96.0
   "processes": [],
   "manifestOrigin": "dsx42/winst-manifest",
   "resolvedAt": "2026-10-20T08:49:12.0000000Z",
+  "versionObservation": { "version": "21.0.5+11", "firstSeenAt": "2026-09-07T01:00:00.0000000Z" },
   "sourceVersion": "jdk-21.0.5+11",
   "sourceVersionRewrite": [ { "pattern": "^jdk-", "replace": "" } ],
   "ok": true,
@@ -281,6 +282,8 @@ vscode==1.96.0
 - sidecar 的所有字段与磁盘记录相同时不写盘，保留文件内容、修改时间及汇总缓存；对象键顺序或 JSON 排版差异不触发写入。真实刷新产生的新时间戳属于记录变化，仍需保存，以维持共享缓存的有效期判断。
 - `resolvedAt` 使用带时区的 UTC 格式；读取兼容没有时区的本地时间文本。
 - 顶层 `fetchedAt` 是本次取得或复用清单的时间，每次成功刷新都会改写；顶层 `resolvedAt` 是本次 sidecar 写入时间。每条 `resolvedAt` 用于 `manifestTTLHours` 的按需刷新判断，保留上次成功结果时也会更新为本次尝试时间。
+- `versionObservation` 按软件源和区分大小写的 id 保存最近一次明确取得的源版本 `version` 及其首次获取时间 `firstSeenAt`（UTC）。按 `source.versionRewrite` 改写后的完整版本文本比较，构建号改变或版本回退也重新计时。只有首次成功取版或版本变化时才写新时间。旧缓存从下次成功取版开始记录。
+- 解析失败、未知版本、包内取版、缓存取版和本次未解析的条目保留已有观测记录，不用它回填当前版本。安装、下载及仅更新附件不会改变首次获取时间。清退条目或删除解析锁会清除对应记录。该时间只反映这份缓存的观测情况，不能推断上游发布时间。
 - `download.files[0].thenPasteUrl` 为 `true` 时，`url` 是中转页，`pageUrl` 是列表页，`sourceFileName` 是用于比对文件和提取摘要的源文件名，`name` 是本地保存名。中转页的响应长度、ETag 和修改时间不会用作主包的远端信息。
 - 来源版本按 `sourceVersionRewrite` 中的规则改写后写入 `version`，发生改写时 `sourceVersion` 保留上游值。`download.files[]` 中的 `versionOwned` 表示文件有独立版本，只有为真时才将该文件的 `version` 记入索引的 `fileMeta.sourceVersion`。
 - `versionFromPackage: true` 表示需要从包内取版。解析时若从 `winst.json` 读到版本，会在计划中标记 `versionFromCache: true`。该版本不参与跨来源远端最高版本或联网安装清单的固定版本比较。离线套件安装按所选来源的缓存包比较固定版本。

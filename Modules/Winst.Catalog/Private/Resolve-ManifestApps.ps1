@@ -19,9 +19,6 @@ function Resolve-ManifestApps {
     $succeeded = 0
     $failed = 0
     $index = 0
-    # 按需刷新根据逐条目的 UTC 时间判断版本信息是否过期。
-    $resolvedNow = [DateTime]::UtcNow.ToString('o')
-
     foreach ($entry in $Entries) {
         $id = Get-EntryString -Entry $entry -Key 'id'
 
@@ -37,7 +34,8 @@ function Resolve-ManifestApps {
                 type = (Get-EntryString -Entry $entry -Key 'type'); description = (Get-EntryString -Entry $entry -Key 'description') }
             $plan['error'] = $reason
         }
-        $plan['resolvedAt'] = $resolvedNow
+        # 每个条目在解析完成时记时，供版本首次获取和按需刷新有效期判断使用。
+        $plan['resolvedAt'] = [DateTime]::UtcNow.ToString('o')
 
         if ($plan['ok']) { $succeeded++ } else { $failed++ }
 
